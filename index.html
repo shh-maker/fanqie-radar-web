@@ -1,0 +1,1095 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SHH-番茄扫版工作台 v1.1.0</title>
+<style>
+  :root{
+    --coral:#e0553f; --coral-dark:#b93d2a; --amber:#fff6e9; --amber-2:#ffe9d2;
+    --ink:#2b2320; --ink-2:#6b5b52; --line:#2b2320;
+    --mint:#2aa889; --gold:#e8a33d; --violet:#7b61ff; --paper:#fffdf9;
+    --shadow:4px 4px 0 var(--ink); --shadow-sm:2px 2px 0 var(--ink);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--amber); color:var(--ink);
+    font:14px/1.55 "PingFang SC","Microsoft YaHei","Hiragino Sans GB",system-ui,sans-serif;
+  }
+  button{font:inherit;color:inherit;cursor:pointer}
+  h1,h2,h3,h4{margin:0}
+  /* ---------- 顶栏 ---------- */
+  .topbar{
+    position:sticky; top:0; z-index:30; display:flex; align-items:center; gap:14px; flex-wrap:wrap;
+    padding:12px 20px; background:var(--coral); color:#fff;
+    border-bottom:3px solid var(--ink);
+  }
+  .brand{display:flex; align-items:center; gap:12px; min-width:0; flex:1 1 300px}
+  .logo{
+    width:44px;height:44px;flex:0 0 44px;display:grid;place-items:center;border-radius:12px;
+    background:var(--amber); color:var(--ink); font-weight:800; letter-spacing:.5px;
+    border:2px solid var(--ink); box-shadow:var(--shadow-sm);
+  }
+  .brand h1{font-size:19px;letter-spacing:.5px;white-space:nowrap}
+  .brand .sub{font-size:12px;opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .actions{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .btn{
+    border:2px solid var(--ink); background:#fff; color:var(--ink); border-radius:999px;
+    padding:6px 14px; font-weight:700; box-shadow:var(--shadow-sm); transition:.12s;
+  }
+  .btn:hover{transform:translate(-1px,-1px); box-shadow:3px 3px 0 var(--ink)}
+  .btn:active{transform:translate(1px,1px); box-shadow:1px 1px 0 var(--ink)}
+  .btn.ghost{background:rgba(255,255,255,.16);color:#fff;border-color:#fff;box-shadow:none}
+  .ver{
+    font-size:12px;font-weight:800;padding:4px 10px;border-radius:999px;
+    background:var(--ink);color:var(--amber);
+  }
+  .notice{
+    padding:8px 20px; background:var(--amber-2); border-bottom:2px solid var(--ink);
+    font-size:12.5px; color:var(--ink-2); display:flex; gap:10px; align-items:center; flex-wrap:wrap;
+  }
+  .notice b{color:var(--coral-dark)}
+  @media(max-width:980px){
+    .brand h1{font-size:16px}
+    .brand .sub{white-space:normal}
+    .actions .btn{padding:5px 11px;font-size:12.5px}
+    .ver{display:none}
+  }
+  .notice .btn{padding:2px 10px;font-size:12px;box-shadow:none}
+  /* ---------- KPI ---------- */
+  .kpi-wrap{
+    position:relative; margin:18px 20px 0; padding:16px 46px;
+    background:var(--paper); border:2px solid var(--ink); border-radius:18px; box-shadow:var(--shadow);
+  }
+  .kpi-head{display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+  .kpi-head h2{font-size:15px}
+  .kpi-head .hint{font-size:12px;color:var(--ink-2)}
+  .kpi-dots{display:flex;gap:6px;margin-left:auto}
+  .dot{width:9px;height:9px;border-radius:50%;border:2px solid var(--ink);background:#fff;padding:0}
+  .dot.on{background:var(--coral)}
+  .kpi-track{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+  @media(max-width:760px){.kpi-track{grid-template-columns:repeat(2,1fr)}}
+  .kpi-card{
+    border:2px solid var(--ink); border-radius:14px; padding:10px 12px; background:#fff;
+  }
+  .kpi-card .k{font-size:12px;color:var(--ink-2);display:flex;align-items:center;gap:6px}
+  .kpi-card .v{font-size:24px;font-weight:800;letter-spacing:-.5px;margin-top:2px}
+  .kpi-card .v small{font-size:12px;font-weight:600;color:var(--ink-2);margin-left:3px}
+  .kpi-card.hot{background:var(--amber-2)}
+  .kpi-card.hot .v{color:var(--coral-dark)}
+  .kpi-nav{
+    position:absolute; top:50%; transform:translateY(-50%); width:30px;height:30px;
+    display:grid;place-items:center;border-radius:50%;border:2px solid var(--ink);
+    background:#fff;font-size:16px;font-weight:800;box-shadow:var(--shadow-sm);
+  }
+  .kpi-nav.prev{left:10px} .kpi-nav.next{right:10px}
+  .kpi-channel{font-size:12px;font-weight:800;color:#fff;background:var(--violet);
+    border:2px solid var(--ink);border-radius:999px;padding:1px 8px}
+  /* ---------- 频道胶囊 ---------- */
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin:14px 20px 0;align-items:center}
+  .chip{
+    border:2px solid var(--ink);background:#fff;border-radius:999px;padding:6px 16px;
+    font-weight:700;box-shadow:var(--shadow-sm);
+  }
+  .chip.on{background:var(--coral);color:#fff}
+  .chip .n{font-size:11px;opacity:.75;margin-left:5px}
+  /* ---------- 筛选区 ---------- */
+  .controls{
+    margin:12px 20px 0;padding:12px 14px;background:var(--paper);border:2px solid var(--ink);
+    border-radius:16px;display:grid;grid-template-columns:repeat(3,minmax(180px,1fr)) auto auto;gap:14px;align-items:end;
+  }
+  @media(max-width:1100px){.controls{grid-template-columns:1fr 1fr}}
+  @media(max-width:680px){.controls{grid-template-columns:1fr}}
+  .field label{display:flex;justify-content:space-between;font-size:12px;color:var(--ink-2);margin-bottom:4px}
+  .field label b{color:var(--coral-dark);font-size:12.5px}
+  input[type=range]{width:100%;accent-color:var(--coral)}
+  select,input[type=search],input[type=text]{
+    width:100%;padding:7px 10px;border:2px solid var(--ink);border-radius:10px;background:#fff;
+    font:inherit;color:var(--ink);
+  }
+  .inline{display:flex;align-items:center;gap:8px}
+  .pill-toggle{
+    display:inline-flex;align-items:center;gap:6px;border:2px solid var(--ink);border-radius:999px;
+    padding:6px 12px;background:#fff;font-weight:700;box-shadow:var(--shadow-sm);white-space:nowrap;
+  }
+  .pill-toggle.on{background:var(--mint);color:#fff}
+  /* ---------- 主体 ---------- */
+  .layout{margin:14px 20px 30px;display:grid;grid-template-columns:1fr 268px;gap:14px;align-items:start}
+  @media(max-width:1100px){.layout{grid-template-columns:1fr}}
+  .panel{background:var(--paper);border:2px solid var(--ink);border-radius:16px;box-shadow:var(--shadow);overflow:hidden}
+  .panel-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:2px solid var(--ink);background:#fff}
+  .panel-head h3{font-size:14px}
+  .panel-head .count{font-size:12px;color:var(--ink-2)}
+  .panel-head .right{margin-left:auto;font-size:12px;color:var(--ink-2);display:flex;gap:8px;align-items:center}
+  .table-scroll{max-height:70vh;overflow:auto}
+  table{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}
+  thead th{
+    position:sticky;top:0;z-index:2;background:var(--amber-2);border-bottom:2px solid var(--ink);
+    padding:8px 8px;text-align:left;font-size:12px;white-space:nowrap;
+  }
+  tbody td{border-bottom:1px solid #eadfd3;padding:8px;vertical-align:top}
+  tbody tr:hover{background:#fffaf2}
+  tbody tr.horse{background:#fff1ec}
+  tbody tr.horse:hover{background:#ffe6dd}
+  td.num{white-space:nowrap;font-variant-numeric:tabular-nums}
+  .rank{font-weight:800;font-size:15px}
+  .diff{font-size:11px;font-weight:800;display:block}
+  .diff.up{color:var(--mint)} .diff.down{color:var(--coral-dark)} .diff.flat{color:#a99b91}
+  .book-title{font-weight:700;color:var(--ink);cursor:pointer;text-decoration:none}
+  .book-title:hover{color:var(--coral-dark);text-decoration:underline}
+  .meta-line{font-size:11.5px;color:var(--ink-2);margin-top:2px}
+  .tag{display:inline-block;font-size:11px;padding:0 6px;margin:2px 3px 0 0;border-radius:6px;
+    background:var(--amber-2);border:1px solid #e8cdb4;color:var(--ink-2)}
+  .tag.hw{background:var(--violet);color:#fff;border-color:var(--ink)}
+  .badge{display:inline-block;font-size:11px;font-weight:800;padding:1px 7px;border-radius:6px;border:1.5px solid var(--ink)}
+  .badge.male{background:#e7f1ff;color:#2b5fa8}
+  .badge.female{background:#ffe7f1;color:#b02b6a}
+  .badge.short{background:#e9f8f3;color:#0f7a63}
+  .badge.horse{background:var(--coral);color:#fff}
+  .rstar{font-weight:700;color:var(--gold)}
+  .ops{display:flex;gap:6px}
+  .mini{
+    border:1.5px solid var(--ink);background:#fff;border-radius:8px;padding:3px 8px;font-size:12px;
+    font-weight:700;text-decoration:none;color:var(--ink);white-space:nowrap;
+  }
+  .mini:hover{background:var(--amber-2)}
+  .mini[disabled]{opacity:.4;pointer-events:none}
+  .empty{padding:40px;text-align:center;color:var(--ink-2)}
+  @media(max-width:900px){
+    /* 窄屏优先保留核心列：排名 / 书名 / 字数 / 在读 / 日增 / 操作 */
+    #tbl th:nth-child(4),#tbl td:nth-child(4),
+    #tbl th:nth-child(5),#tbl td:nth-child(5),
+    #tbl th:nth-child(9),#tbl td:nth-child(9){display:none}
+  }
+  /* ---------- 热词 ---------- */
+  .hot-list{list-style:none;margin:0;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+  .hot-list li{display:flex;align-items:center;gap:8px;cursor:pointer;padding:4px 6px;border-radius:8px}
+  .hot-list li:hover{background:var(--amber-2)}
+  .hot-list li.on{background:var(--violet);color:#fff}
+  .hot-list .w{font-weight:700;font-size:13px}
+  .hot-list .c{margin-left:auto;font-size:11.5px;opacity:.8}
+  .bar{height:4px;border-radius:2px;background:var(--coral);opacity:.55;min-width:6px}
+  .hot-list li.on .bar{background:#fff}
+  /* ---------- 弹窗 ---------- */
+  .modal{position:fixed;inset:0;z-index:60;display:none;background:rgba(43,35,32,.45);padding:24px;overflow:auto}
+  .modal.on{display:block}
+  .modal-box{
+    max-width:760px;margin:0 auto;background:var(--paper);border:3px solid var(--ink);border-radius:18px;
+    box-shadow:8px 8px 0 var(--ink);padding:18px 20px;
+  }
+  .modal-box h3{font-size:16px;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+  .modal-box h3 .x{margin-left:auto}
+  .modal-body{font-size:13.5px;color:var(--ink-2);max-height:62vh;overflow:auto}
+  .modal-body p{margin:8px 0}
+  .modal-body .kv{display:grid;grid-template-columns:88px 1fr;gap:6px 10px;font-size:13px}
+  .modal-body .kv b{color:var(--ink)}
+  textarea{width:100%;min-height:300px;border:2px solid var(--ink);border-radius:12px;padding:10px;
+    font:12.5px/1.6 "SFMono-Regular",Consolas,monospace;background:#fff;color:var(--ink);resize:vertical}
+  .modal-foot{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}
+  footer{padding:14px 20px 26px;color:var(--ink-2);font-size:12px;display:flex;gap:12px;flex-wrap:wrap}
+  footer .sp{margin-left:auto}
+  .toast{
+    position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(20px);
+    background:var(--ink);color:#fff;padding:9px 18px;border-radius:999px;font-size:13px;
+    opacity:0;pointer-events:none;transition:.2s;z-index:80;
+  }
+  .toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+  /* ---------- 暗号锁 ---------- */
+  .gate{
+    position:fixed;inset:0;z-index:90;display:none;place-items:center;padding:24px;
+    background:
+      repeating-linear-gradient(45deg, rgba(224,85,63,.06) 0 12px, transparent 12px 24px),
+      var(--amber);
+  }
+  .gate.on{display:grid}
+  .gate-box{
+    width:100%;max-width:360px;background:var(--paper);border:3px solid var(--ink);border-radius:20px;
+    box-shadow:8px 8px 0 var(--ink);padding:24px;text-align:center;
+  }
+  .gate-box .logo{margin:0 auto 12px}
+  .gate-box h2{font-size:17px;margin-bottom:6px}
+  .gate-box p{font-size:12.5px;color:var(--ink-2);margin:0 0 14px}
+  .gate-box input{
+    width:100%;padding:9px 12px;border:2px solid var(--ink);border-radius:10px;margin-bottom:10px;
+    font:inherit;text-align:center;letter-spacing:2px;
+  }
+  .gate-box .btn{width:100%}
+  .gate-err{min-height:18px;font-size:12px;color:var(--coral-dark);margin-top:8px}
+  .share-row{display:flex;gap:8px;margin:6px 0 12px}
+  .share-row input{flex:1;padding:8px 10px;border:2px solid var(--ink);border-radius:10px;font:inherit}
+  .steps{background:var(--amber-2);border:2px solid var(--ink);border-radius:12px;padding:10px 12px;margin:8px 0}
+  .steps b{display:block;margin-bottom:4px}
+  .steps ol{margin:0;padding-left:18px;font-size:12.5px;color:var(--ink-2)}
+  .steps li{margin:2px 0}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="logo">SHH</div>
+    <div>
+      <h1>SHH-番茄扫版工作台</h1>
+      <div class="sub" id="dataMeta">正在载入数据…</div>
+    </div>
+  </div>
+  <div class="actions">
+    <button class="btn ghost" id="btnDemo">载入演示数据</button>
+    <button class="btn" id="btnImport">导入快照 JSON</button>
+    <button class="btn" id="btnExport">导出 CSV 日报</button>
+    <button class="btn" id="btnBrief">AI 拆解指令</button>
+    <button class="btn ghost" id="btnShare">分享与暗号</button>
+    <span class="ver" id="verTag">v1.1.0</span>
+  </div>
+</header>
+
+<div class="notice" id="notice">
+  <span id="noticeText">提示：用浏览器直接打开本地文件时无法自动读取 data 目录，请点「导入快照 JSON」选择数据快照文件。</span>
+</div>
+
+<section class="kpi-wrap">
+  <div class="kpi-head">
+    <h2>分频道 KPI</h2>
+    <span class="hint">随筛选与阈值实时重算</span>
+    <span class="kpi-channel" id="kpiChannel">短篇</span>
+    <div class="kpi-dots" id="kpiDots"></div>
+    <label class="inline" style="margin-left:12px;font-size:12px;color:var(--ink-2)">
+      <input type="checkbox" id="autoPlay" checked /> 自动轮播
+    </label>
+  </div>
+  <div class="kpi-track" id="kpiTrack"></div>
+  <button class="kpi-nav prev" id="kpiPrev" title="上一个频道">‹</button>
+  <button class="kpi-nav next" id="kpiNext" title="下一个频道">›</button>
+</section>
+
+<section class="chips" id="channelChips"></section>
+
+<section class="controls">
+  <div class="field">
+    <label>黑马字数上限 <b id="vMaxWords">30 万字</b></label>
+    <input type="range" id="maxWords" min="5" max="120" step="1" value="30" />
+  </div>
+  <div class="field">
+    <label>单日最低在读增量 <b id="vMinDelta">2.0 万</b></label>
+    <input type="range" id="minDelta" min="0" max="10" step="0.2" value="2" />
+  </div>
+  <div class="field">
+    <label>最低排名跃升位数 <b id="vMinJump">10 位</b></label>
+    <input type="range" id="minJump" min="1" max="30" step="1" value="10" />
+  </div>
+  <div class="field">
+    <label>排序方式</label>
+    <select id="sortBy">
+      <option value="delta">在读日增量（高→低）</option>
+      <option value="reads">当前在读（高→低）</option>
+      <option value="jump">排名跃升（多→少）</option>
+      <option value="words">字数（少→多）</option>
+      <option value="score">评分（高→低）</option>
+      <option value="fav">收藏数（高→低）</option>
+    </select>
+  </div>
+  <div class="field">
+    <label>关键词搜索</label>
+    <input type="search" id="kw" placeholder="书名 / 作者 / 标签 / 分类" />
+  </div>
+  <div class="inline" style="padding-bottom:2px">
+    <button class="pill-toggle" id="onlyHorse">★ 仅看黑马</button>
+  </div>
+</section>
+
+<main class="layout">
+  <section class="panel">
+    <div class="panel-head">
+      <h3>实时扫版明细</h3>
+      <span class="count" id="rowCount">—</span>
+      <div class="right">
+        <span id="filterTip"></span>
+        <button class="mini" id="btnClearFilter">清除筛选</button>
+      </div>
+    </div>
+    <div class="table-scroll">
+      <table id="tbl">
+        <thead>
+          <tr>
+            <th style="width:34px"><input type="checkbox" id="checkAll" title="全选当前结果" /></th>
+            <th style="width:64px">排名</th>
+            <th>书名 / 作者 · 频道 · 榜单 · 标签</th>
+            <th style="width:62px">评分</th>
+            <th style="width:70px">收藏</th>
+            <th style="width:74px">字数</th>
+            <th style="width:82px">当前在读</th>
+            <th style="width:88px">在读日增</th>
+            <th style="width:88px">上架时间</th>
+            <th style="width:96px">操作</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <aside class="panel">
+    <div class="panel-head"><h3>高频热词 Top 15</h3><span class="count">书名+标签</span></div>
+    <ol class="hot-list" id="hotList"></ol>
+  </aside>
+</main>
+
+<footer>
+  <span>SHH-番茄扫版工作台 <b id="footVer">v1.1.0</b></span>
+  <span>数据更新时间：<b id="footTime">—</b></span>
+  <span class="sp">仅采集番茄公开榜单元数据，不抓正文｜评分/收藏/上架时间为榜单页不提供的字段，显示为「—」</span>
+</footer>
+
+<div class="modal" id="modal">
+  <div class="modal-box">
+    <h3><span id="modalTitle">详情</span><button class="mini x" id="modalClose">关闭</button></h3>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-foot" id="modalFoot"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="gate" id="gate">
+  <div class="gate-box">
+    <div class="logo">SHH</div>
+    <h2>SHH-番茄扫版工作台</h2>
+    <p>这个工作台设了访问暗号，输入后查看榜单。</p>
+    <input type="password" id="gateInput" placeholder="请输入暗号" autocomplete="off" />
+    <button class="btn" id="gateBtn">进入工作台</button>
+    <div class="gate-err" id="gateErr"></div>
+  </div>
+</div>
+<input type="file" id="filePicker" accept=".json,application/json" multiple hidden />
+
+<script>
+/* =========================================================
+   SHH-番茄扫版工作台 v1.0.0
+   单文件、零依赖；数据口径见 采集脚本/README.md
+   ========================================================= */
+const VERSION = "v1.1.0";
+
+/* =========================================================
+   站点配置（上线前只改这里）
+   accessPasscode：留空 = 谁都能看；填字符串 = 要输暗号才能看榜单
+   siteUrl：绑定固定网址后填进来，分享弹窗优先用它
+   ========================================================= */
+const CONFIG = {
+  accessPasscode: "",
+  siteUrl: "",
+};
+window.SHH = { CONFIG };
+const DEMO = {"today":{"date":"20261212","generated_at":"2026-12-12T16:07:06+08:00","source":"示例数据（虚构演示，非真实榜单）","books":[{"id":"demo-001","title":"诡异复苏，我在末日开始囤货","author":"夜半磨刀","channel":"男频","rank_type":"阅读榜","category":"悬疑脑洞","rank":3,"words":264000,"reads":402000,"score":8.6,"favorites":21400,"publish_date":"2026-09-01","last_update":"2026-12-12","status":"连载中","tags":["天灾","囤货","求生"],"intro":"【天灾求生+苟住囤货】末日前七天，我拿到了能看到死亡倒计时的眼睛。","url":""},{"id":"demo-002","title":"我在宗门当扫地长老","author":"一介散修","channel":"男频","rank_type":"阅读榜","category":"东方仙侠","rank":2,"words":1180000,"reads":1890000,"score":9.1,"favorites":132000,"publish_date":"2026-09-01","last_update":"2026-12-12","status":"连载中","tags":["宗门","修仙","扮猪吃虎"],"intro":"【扫地僧+宗门流】扫了三十年落叶，我才知道全宗都在等我出手。","url":""},{"id":"demo-003","title":"重生1983：从倒卖收音机开始","author":"老式录音机","channel":"男频","rank_type":"新书榜","category":"年代","rank":6,"words":412000,"reads":141000,"score":8.3,"favorites":18600,"publish_date":"2026-09-01","last_update":"2026-12-12","status":"连载中","tags":["重生","年代","致富"],"intro":"【重生+年代商战】回到1983年，第一桶金从一台二手收音机开始。","url":""},{"id":"demo-004","title":"天灾第十年，我用系统建基地","author":"铁皮罐头","channel":"男频","rank_type":"新书榜","category":"科幻末世","rank":14,"words":186000,"reads":69000,"score":8.0,"favorites":9800,"publish_date":"2026-09-01","last_update":"2026-12-12","status":"连载中","tags":["天灾","系统","基建"],"intro":"【天灾+基建+系统】全球冰封第十年，我的基地通水通电还有火锅。","url":""},{"id":"demo-005","title":"都市：我的马甲全员大佬","author":"陈半仙","channel":"男频","rank_type":"阅读榜","category":"都市脑洞","rank":4,"words":960000,"reads":742000,"score":8.8,"favorites":76000,"publish_date":"2026-09-01","last_update":"2026-12-12","status":"连载中","tags":["马甲","无敌","都市"],"intro":"【马甲流+无敌】随手开的马甲，个个都是行业天花板。","url":""},{"id":"demo-006","title":"抗战：从炮兵连开始","author":"老兵不死","channel":"男频","rank_type":"阅读榜","category":"抗战谍战","rank":3,"words":1520000,"reads":625000,"score":8.9,"favorites":58000,"publish_date":"2026-09-01","last_update":"2026-12-12","status":"连载中","tags":["抗战","军工"],"intro":"【抗战+军工】一门迫击炮，硬是打出了一条补给线。","url":""},{"id":"demo-007","title":"高武：开局觉醒十倍暴击","author":"一拳打穿","channel":"男频","rank_type":"新书榜","category":"都市高武","rank":7,"words":228000,"reads":226000,"score":7.9,"favorites":14200,"publish_date":"2026-09-01","last_update":"2026-12-12","status":"连载中","tags":["高武","暴击","升级"],"intro":"【高武+暴击】别人练十年，我一拳十倍伤害。","url":""},{"id":"demo-008","title":"穿成真千金，我在豪门当团宠","author":"甜酒酿","channel":"女频","rank_type":"新书榜","category":"真假千金","rank":6,"words":275000,"reads":121000,"score":8.7,"favorites":26800,"publish_date":"2026-09-01","last_update":"2026-12-12","status":"连载中","tags":["真假千金","团宠","打脸"],"intro":"【真假千金+团宠】被认回豪门那天，我以为会被赶出去，结果是全家排队哄我。","url":""},{"id":"demo-009","title":"离婚后，前夫跪求复婚","author":"一颗糖","channel":"女频","rank_type":"阅读榜","category":"豪门总裁","rank":3,"words":334000,"reads":604000,"score":8.5,"favorites":88000,"publish_date":"2026-09-01","last_update":"2026-12-12","status":"连载中","tags":["离婚","追妻","总裁"],"intro":"【离婚+追妻火葬场】签字那天他笑得很轻松，三个月后跪在雨里。","url":""},{"id":"demo-010","title":"玄学大佬她靠算命爆红了","author":"苏小满","channel":"女频","rank_type":"阅读榜","category":"现言脑洞","rank":5,"words":246000,"reads":262000,"score":9.0,"favorites":41500,"publish_date":"2026-09-01","last_update":"2026-12-12","status":"连载中","tags":["玄学","算命","直播"],"intro":"【玄学+直播】随手算的三卦全网爆火，直到有人算出自己的死期。","url":""},{"id":"demo-011","title":"年代文里的后妈不干了","author":"山楂片","channel":"女频","rank_type":"新书榜","category":"年代","rank":9,"words":192000,"reads":152000,"score":8.2,"favorites":16300,"publish_date":"2026-09-01","last_update":"2026-12-12","status":"连载中","tags":["年代","后妈","养崽"],"intro":"【年代+养崽】穿成三个孩子的后妈，我决定先把日子过明白。","url":""},{"id":"demo-012","title":"快穿：每个世界都被反派爱上","author":"一只梨","channel":"女频","rank_type":"阅读榜","category":"快穿","rank":6,"words":680000,"reads":430000,"score":8.4,"favorites":52000,"publish_date":"2026-09-01","last_update":"2026-12-12","status":"连载中","tags":["快穿","反派","甜宠"],"intro":"【快穿+甜宠】任务是攻略男主，反派却每次都先到。","url":""},{"id":"demo-013","title":"病娇王爷的小医妃","author":"青杏","channel":"女频","rank_type":"阅读榜","category":"古言脑洞","rank":8,"words":450000,"reads":318000,"score":8.1,"favorites":39000,"publish_date":"2026-09-01","last_update":"2026-12-12","status":"已完结","tags":["病娇","医妃","宫斗"],"intro":"【病娇+医妃】嫁进王府第一夜，我给他治好了心口的旧伤。","url":""},{"id":"demo-014","title":"星际第一育儿师","author":"云朵朵","channel":"女频","rank_type":"新书榜","category":"科幻末世","rank":12,"words":158000,"reads":79000,"score":8.6,"favorites":12400,"publish_date":"2026-09-01","last_update":"2026-12-12","status":"连载中","tags":["星际","养崽","治愈"],"intro":"【星际+养崽】全星际最凶的三个崽，被我养成了小暖阳。","url":""},{"id":"demo-015","title":"团宠小师妹她只想躺平","author":"白桃乌龙","channel":"女频","rank_type":"阅读榜","category":"玄幻言情","rank":12,"words":520000,"reads":221000,"score":7.8,"favorites":23000,"publish_date":"2026-09-01","last_update":"2026-12-12","status":"连载中","tags":["团宠","小师妹","躺平"],"intro":"【团宠+躺平】师门上下都在拼命修炼，只有我在数灵石。","url":""},{"id":"demo-016","title":"前夫的白月光回国那天","author":"林小满","channel":"短篇","rank_type":"阅读榜","category":"都市短篇","rank":2,"words":126000,"reads":452000,"score":9.2,"favorites":33600,"publish_date":"2026-09-01","last_update":"2026-12-12","status":"已完结","tags":["离婚","白月光","爽文"],"intro":"【离婚+白月光】他等这一天等了三年，我把离婚证复印件寄了过去。","url":""},{"id":"demo-017","title":"我在末世开了家小卖部","author":"阿七","channel":"短篇","rank_type":"阅读榜","category":"末世短篇","rank":3,"words":98000,"reads":478000,"score":8.9,"favorites":29800,"publish_date":"2026-09-01","last_update":"2026-12-12","status":"已完结","tags":["末世","囤货","治愈"],"intro":"【末世+治愈】别人抢物资，我开着卷帘门等人来换糖。","url":""},{"id":"demo-018","title":"被退婚后我嫁了首富","author":"桃桃","channel":"短篇","rank_type":"新书榜","category":"甜宠短篇","rank":5,"words":84000,"reads":86000,"score":8.3,"favorites":11200,"publish_date":"2026-09-01","last_update":"2026-12-12","status":"已完结","tags":["退婚","首富","甜宠"],"intro":"【退婚+甜宠】退婚宴上，首富递过来一份协议。","url":""},{"id":"demo-019","title":"替嫁新娘她只想跑路","author":"竹叶青","channel":"短篇","rank_type":"阅读榜","category":"古言短篇","rank":7,"words":112000,"reads":296000,"score":8.0,"favorites":15400,"publish_date":"2026-09-01","last_update":"2026-12-12","status":"已完结","tags":["替嫁","跑路","宫斗"],"intro":"【替嫁+宫斗】姐姐逃婚，我替她嫁进了那座吃人的府邸。","url":""},{"id":"demo-020","title":"我的猫会说话了","author":"橘子汽水","channel":"短篇","rank_type":"新书榜","category":"治愈短篇","rank":17,"words":62000,"reads":48000,"score":8.8,"favorites":7600,"publish_date":"2026-09-01","last_update":"2026-12-12","status":"已完结","tags":["治愈","萌宠","日常"],"intro":"【治愈+萌宠】捡回来的那只猫，某天早上开口叫我起床。","url":""}]},"prev":{"date":"20261211","generated_at":"2026-12-12T16:07:06+08:00","source":"示例数据（虚构演示，非真实榜单）","books":[{"id":"demo-001","title":"诡异复苏，我在末日开始囤货","author":"夜半磨刀","channel":"男频","rank_type":"阅读榜","category":"悬疑脑洞","rank":9,"words":264000,"reads":380000,"score":8.6,"favorites":21400,"publish_date":"2026-09-01","last_update":"2026-12-11","status":"连载中","tags":["天灾","囤货","求生"],"intro":"【天灾求生+苟住囤货】末日前七天，我拿到了能看到死亡倒计时的眼睛。","url":""},{"id":"demo-002","title":"我在宗门当扫地长老","author":"一介散修","channel":"男频","rank_type":"阅读榜","category":"东方仙侠","rank":2,"words":1180000,"reads":1850000,"score":9.1,"favorites":132000,"publish_date":"2026-09-01","last_update":"2026-12-11","status":"连载中","tags":["宗门","修仙","扮猪吃虎"],"intro":"【扫地僧+宗门流】扫了三十年落叶，我才知道全宗都在等我出手。","url":""},{"id":"demo-003","title":"重生1983：从倒卖收音机开始","author":"老式录音机","channel":"男频","rank_type":"新书榜","category":"年代","rank":12,"words":412000,"reads":120000,"score":8.3,"favorites":18600,"publish_date":"2026-09-01","last_update":"2026-12-11","status":"连载中","tags":["重生","年代","致富"],"intro":"【重生+年代商战】回到1983年，第一桶金从一台二手收音机开始。","url":""},{"id":"demo-004","title":"天灾第十年，我用系统建基地","author":"铁皮罐头","channel":"男频","rank_type":"新书榜","category":"科幻末世","rank":25,"words":186000,"reads":46000,"score":8.0,"favorites":9800,"publish_date":"2026-09-01","last_update":"2026-12-11","status":"连载中","tags":["天灾","系统","基建"],"intro":"【天灾+基建+系统】全球冰封第十年，我的基地通水通电还有火锅。","url":""},{"id":"demo-005","title":"都市：我的马甲全员大佬","author":"陈半仙","channel":"男频","rank_type":"阅读榜","category":"都市脑洞","rank":5,"words":960000,"reads":720000,"score":8.8,"favorites":76000,"publish_date":"2026-09-01","last_update":"2026-12-11","status":"连载中","tags":["马甲","无敌","都市"],"intro":"【马甲流+无敌】随手开的马甲，个个都是行业天花板。","url":""},{"id":"demo-006","title":"抗战：从炮兵连开始","author":"老兵不死","channel":"男频","rank_type":"阅读榜","category":"抗战谍战","rank":3,"words":1520000,"reads":610000,"score":8.9,"favorites":58000,"publish_date":"2026-09-01","last_update":"2026-12-11","status":"连载中","tags":["抗战","军工"],"intro":"【抗战+军工】一门迫击炮，硬是打出了一条补给线。","url":""},{"id":"demo-007","title":"高武：开局觉醒十倍暴击","author":"一拳打穿","channel":"男频","rank_type":"新书榜","category":"都市高武","rank":8,"words":228000,"reads":210000,"score":7.9,"favorites":14200,"publish_date":"2026-09-01","last_update":"2026-12-11","status":"连载中","tags":["高武","暴击","升级"],"intro":"【高武+暴击】别人练十年，我一拳十倍伤害。","url":""},{"id":"demo-008","title":"穿成真千金，我在豪门当团宠","author":"甜酒酿","channel":"女频","rank_type":"新书榜","category":"真假千金","rank":18,"words":275000,"reads":98000,"score":8.7,"favorites":26800,"publish_date":"2026-09-01","last_update":"2026-12-11","status":"连载中","tags":["真假千金","团宠","打脸"],"intro":"【真假千金+团宠】被认回豪门那天，我以为会被赶出去，结果是全家排队哄我。","url":""},{"id":"demo-009","title":"离婚后，前夫跪求复婚","author":"一颗糖","channel":"女频","rank_type":"阅读榜","category":"豪门总裁","rank":4,"words":334000,"reads":560000,"score":8.5,"favorites":88000,"publish_date":"2026-09-01","last_update":"2026-12-11","status":"连载中","tags":["离婚","追妻","总裁"],"intro":"【离婚+追妻火葬场】签字那天他笑得很轻松，三个月后跪在雨里。","url":""},{"id":"demo-010","title":"玄学大佬她靠算命爆红了","author":"苏小满","channel":"女频","rank_type":"阅读榜","category":"现言脑洞","rank":11,"words":246000,"reads":238000,"score":9.0,"favorites":41500,"publish_date":"2026-09-01","last_update":"2026-12-11","status":"连载中","tags":["玄学","算命","直播"],"intro":"【玄学+直播】随手算的三卦全网爆火，直到有人算出自己的死期。","url":""},{"id":"demo-011","title":"年代文里的后妈不干了","author":"山楂片","channel":"女频","rank_type":"新书榜","category":"年代","rank":7,"words":192000,"reads":142000,"score":8.2,"favorites":16300,"publish_date":"2026-09-01","last_update":"2026-12-11","status":"连载中","tags":["年代","后妈","养崽"],"intro":"【年代+养崽】穿成三个孩子的后妈，我决定先把日子过明白。","url":""},{"id":"demo-012","title":"快穿：每个世界都被反派爱上","author":"一只梨","channel":"女频","rank_type":"阅读榜","category":"快穿","rank":6,"words":680000,"reads":412000,"score":8.4,"favorites":52000,"publish_date":"2026-09-01","last_update":"2026-12-11","status":"连载中","tags":["快穿","反派","甜宠"],"intro":"【快穿+甜宠】任务是攻略男主，反派却每次都先到。","url":""},{"id":"demo-013","title":"病娇王爷的小医妃","author":"青杏","channel":"女频","rank_type":"阅读榜","category":"古言脑洞","rank":9,"words":450000,"reads":302000,"score":8.1,"favorites":39000,"publish_date":"2026-09-01","last_update":"2026-12-11","status":"已完结","tags":["病娇","医妃","宫斗"],"intro":"【病娇+医妃】嫁进王府第一夜，我给他治好了心口的旧伤。","url":""},{"id":"demo-014","title":"星际第一育儿师","author":"云朵朵","channel":"女频","rank_type":"新书榜","category":"科幻末世","rank":22,"words":158000,"reads":58000,"score":8.6,"favorites":12400,"publish_date":"2026-09-01","last_update":"2026-12-11","status":"连载中","tags":["星际","养崽","治愈"],"intro":"【星际+养崽】全星际最凶的三个崽，被我养成了小暖阳。","url":""},{"id":"demo-015","title":"团宠小师妹她只想躺平","author":"白桃乌龙","channel":"女频","rank_type":"阅读榜","category":"玄幻言情","rank":13,"words":520000,"reads":210000,"score":7.8,"favorites":23000,"publish_date":"2026-09-01","last_update":"2026-12-11","status":"连载中","tags":["团宠","小师妹","躺平"],"intro":"【团宠+躺平】师门上下都在拼命修炼，只有我在数灵石。","url":""},{"id":"demo-016","title":"前夫的白月光回国那天","author":"林小满","channel":"短篇","rank_type":"阅读榜","category":"都市短篇","rank":6,"words":126000,"reads":398000,"score":9.2,"favorites":33600,"publish_date":"2026-09-01","last_update":"2026-12-11","status":"已完结","tags":["离婚","白月光","爽文"],"intro":"【离婚+白月光】他等这一天等了三年，我把离婚证复印件寄了过去。","url":""},{"id":"demo-017","title":"我在末世开了家小卖部","author":"阿七","channel":"短篇","rank_type":"阅读榜","category":"末世短篇","rank":3,"words":98000,"reads":466000,"score":8.9,"favorites":29800,"publish_date":"2026-09-01","last_update":"2026-12-11","status":"已完结","tags":["末世","囤货","治愈"],"intro":"【末世+治愈】别人抢物资，我开着卷帘门等人来换糖。","url":""},{"id":"demo-018","title":"被退婚后我嫁了首富","author":"桃桃","channel":"短篇","rank_type":"新书榜","category":"甜宠短篇","rank":14,"words":84000,"reads":62000,"score":8.3,"favorites":11200,"publish_date":"2026-09-01","last_update":"2026-12-11","status":"已完结","tags":["退婚","首富","甜宠"],"intro":"【退婚+甜宠】退婚宴上，首富递过来一份协议。","url":""},{"id":"demo-019","title":"替嫁新娘她只想跑路","author":"竹叶青","channel":"短篇","rank_type":"阅读榜","category":"古言短篇","rank":8,"words":112000,"reads":288000,"score":8.0,"favorites":15400,"publish_date":"2026-09-01","last_update":"2026-12-11","status":"已完结","tags":["替嫁","跑路","宫斗"],"intro":"【替嫁+宫斗】姐姐逃婚，我替她嫁进了那座吃人的府邸。","url":""},{"id":"demo-020","title":"我的猫会说话了","author":"橘子汽水","channel":"短篇","rank_type":"新书榜","category":"治愈短篇","rank":19,"words":62000,"reads":41000,"score":8.8,"favorites":7600,"publish_date":"2026-09-01","last_update":"2026-12-11","status":"已完结","tags":["治愈","萌宠","日常"],"intro":"【治愈+萌宠】捡回来的那只猫，某天早上开口叫我起床。","url":""}]}};
+
+const HOTWORD_VOCAB = ["总裁","重生","穿越","系统","玄学","娇妻","年代","快穿","星际","末世","修仙","战神",
+  "赘婿","神豪","反派","甜宠","契约","闪婚","离婚","天灾","副本","诡异","团宠","马甲","直播","科举","红楼",
+  "三国","废材","逆袭","病娇","腹黑","女配","替身","带球跑","真假千金","无限流","规则怪谈","逃荒","基建",
+  "种田","宠妻","医妃","宫斗","权谋","宗门","灵根","模拟器","签到","玄门","风水","神算","治愈","奶爸","养崽"];
+
+const CHANNELS = ["全部频道", "短篇", "女频", "男频"];
+const KPI_CHANNELS = ["短篇", "女频", "男频"];
+
+const state = {
+  todayDoc: null, prevDoc: null, meta: { kind: "demo", label: "" },
+  rows: [], channel: "全部频道", keyword: "", hotword: "",
+  onlyHorse: false, sortBy: "delta",
+  maxWords: 300000, minDelta: 20000, minJump: 10,
+  kpiIndex: 0, autoPlay: true, autoTimer: null, selected: new Set(),
+};
+
+/* ---------- 工具 ---------- */
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+function fmtReads(n) {
+  n = Number(n) || 0;
+  if (n >= 1e8) return (n / 1e8).toFixed(1) + "亿";
+  if (n >= 1e4) return (n / 1e4).toFixed(1) + "万";
+  return String(n);
+}
+function fmtWords(n) {
+  n = Number(n) || 0;
+  if (n >= 1e8) return (n / 1e8).toFixed(1) + "亿";
+  if (n >= 1e4) return (n / 1e4).toFixed(1) + "万";
+  return n ? String(n) : "—";
+}
+function parseReads(v) {
+  if (typeof v === "number") return v;
+  const s = String(v || "").replace(/,/g, "").trim();
+  const m = s.match(/^([\d.]+)\s*(万|亿)?$/);
+  if (!m) return 0;
+  let n = parseFloat(m[1]);
+  if (m[2] === "万") n *= 1e4;
+  if (m[2] === "亿") n *= 1e8;
+  return Math.round(n);
+}
+function toast(msg) {
+  const el = $("toast");
+  el.textContent = msg;
+  el.classList.add("on");
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove("on"), 2200);
+}
+function stamp(iso) {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (isNaN(d)) return iso;
+  const p = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+function channelBadge(ch) {
+  const cls = ch === "男频" ? "male" : ch === "女频" ? "female" : "short";
+  return `<span class="badge ${cls}">${esc(ch || "未知")}</span>`;
+}
+function diffHtml(d) {
+  if (d === null || d === undefined) return `<span class="diff flat">—</span>`;
+  if (d > 0) return `<span class="diff up">↑${d}</span>`;
+  if (d < 0) return `<span class="diff down">↓${Math.abs(d)}</span>`;
+  return `<span class="diff flat">—</span>`;
+}
+
+/* ---------- 数据归一 ---------- */
+function flattenDoc(doc) {
+  if (!doc) return [];
+  if (Array.isArray(doc.books)) return doc.books.slice();
+  const out = [];
+  (doc.categories || []).forEach((cat) => {
+    (cat.books || []).forEach((b) => {
+      out.push(Object.assign({}, b, { category: b.category || cat.name }));
+    });
+  });
+  return out;
+}
+function normalizeBook(b, i, docLabel) {
+  const title = b.title || b.bookName || b.book_name || "";
+  const author = b.author || b.author_name || "";
+  const reads = Number(b.reads) || parseReads(b.reads_text || b.reads);
+  const tags = Array.isArray(b.tags) ? b.tags : [];
+  const id = String(b.id || b.bookid || b.book_id || "") || `k:${title}|${author}`;
+  return {
+    key: id || `row-${i}`,
+    id: String(b.id || b.bookid || b.book_id || ""),
+    title, author,
+    channel: b.channel || b.gender_label || "",
+    rank_type: b.rank_type || b.rankType || docLabel || "",
+    category: b.category || "",
+    rank: Number(b.rank || b.currentPos) || 0,
+    platform_rank_diff: b.platform_rank_diff,
+    words: Number(b.words || b.wordNumber || b.word_number || b.chapters || 0),
+    reads,
+    score: b.score != null ? Number(b.score) : null,
+    favorites: b.favorites != null ? Number(b.favorites) : null,
+    publish_date: b.publish_date || null,
+    last_update: b.last_update || "",
+    status: b.status || "",
+    tags,
+    intro: b.intro || b.abstract || "",
+    url: b.url || (b.id ? `https://fanqienovel.com/page/${b.id}` : ""),
+  };
+}
+
+function mergeDocs(todayDoc, prevDoc) {
+  const today = flattenDoc(todayDoc).map((b, i) => normalizeBook(b, i, todayDoc && todayDoc.rank_type));
+  const prev = flattenDoc(prevDoc).map((b, i) => normalizeBook(b, i, prevDoc && prevDoc.rank_type));
+  const prevMap = new Map();
+  prev.forEach((b) => {
+    prevMap.set(b.key, b);
+    if (!prevMap.has(`k:${b.title}|${b.author}`)) prevMap.set(`k:${b.title}|${b.author}`, b);
+  });
+  return today.map((b) => {
+    const p = prevMap.get(b.key) || prevMap.get(`k:${b.title}|${b.author}`);
+    let rankDiff = null, readsDelta = null, inPrev = false;
+    if (p) {
+      inPrev = true;
+      rankDiff = (p.rank || 0) - (b.rank || 0);
+      readsDelta = b.reads - p.reads;
+    } else if (b.platform_rank_diff != null) {
+      rankDiff = Number(b.platform_rank_diff) || 0;   // 无昨日快照时退化到平台口径
+    }
+    return Object.assign(b, { rank_diff: rankDiff, reads_delta: readsDelta, in_prev: inPrev, dark_horse: false, horse_reason: "" });
+  });
+}
+
+/* ---------- 黑马口径 ---------- */
+function applyThresholds() {
+  state.rows.forEach((r) => {
+    const reasons = [];
+    if (r.words && r.words <= state.maxWords) {
+      if (r.reads_delta != null && r.reads_delta >= state.minDelta) reasons.push("日增" + fmtReads(r.reads_delta));
+      if (r.rank_diff != null && r.rank_diff >= state.minJump) reasons.push("跃升" + r.rank_diff + "位");
+    }
+    r.dark_horse = reasons.length > 0;
+    r.horse_reason = reasons.join(" + ");
+  });
+}
+
+/* ---------- 筛选 ---------- */
+function currentRows() {
+  const kw = state.keyword.trim().toLowerCase();
+  let rows = state.rows.filter((r) => {
+    if (state.channel !== "全部频道" && r.channel !== state.channel) return false;
+    if (state.onlyHorse && !r.dark_horse) return false;
+    if (state.hotword) {
+      const blob = `${r.title} ${r.tags.join(" ")} ${r.category} ${r.intro.slice(0, 80)}`;
+      if (!blob.includes(state.hotword)) return false;
+    }
+    if (kw) {
+      const blob = `${r.title} ${r.author} ${r.category} ${r.rank_type} ${r.tags.join(" ")} ${r.channel}`.toLowerCase();
+      if (!blob.includes(kw)) return false;
+    }
+    return true;
+  });
+  const num = (v) => (v == null ? -Infinity : v);
+  const sorter = {
+    delta: (a, b) => num(b.reads_delta) - num(a.reads_delta),
+    reads: (a, b) => b.reads - a.reads,
+    jump: (a, b) => num(b.rank_diff) - num(a.rank_diff),
+    words: (a, b) => (a.words || Infinity) - (b.words || Infinity),
+    score: (a, b) => num(b.score) - num(a.score),
+    fav: (a, b) => num(b.favorites) - num(a.favorites),
+  }[state.sortBy] || ((a, b) => num(b.reads_delta) - num(a.reads_delta));
+  return rows.sort(sorter);
+}
+
+/* ---------- 渲染：KPI ---------- */
+function renderKPI() {
+  const base = state.rows.filter((r) => {
+    if (state.channel !== "全部频道" && r.channel !== state.channel) return false;
+    if (state.onlyHorse && !r.dark_horse) return false;
+    if (state.hotword) {
+      const blob = `${r.title} ${r.tags.join(" ")} ${r.category} ${r.intro.slice(0, 80)}`;
+      if (!blob.includes(state.hotword)) return false;
+    }
+    if (state.keyword.trim()) {
+      const kw = state.keyword.trim().toLowerCase();
+      const blob = `${r.title} ${r.author} ${r.category} ${r.rank_type} ${r.tags.join(" ")} ${r.channel}`.toLowerCase();
+      if (!blob.includes(kw)) return false;
+    }
+    return true;
+  });
+  const ch = KPI_CHANNELS[state.kpiIndex];
+  const subset = base.filter((r) => r.channel === ch);
+  const horses = subset.filter((r) => r.dark_horse);
+  const deltas = subset.map((r) => r.reads_delta).filter((v) => v != null);
+  const maxDelta = deltas.length ? Math.max.apply(null, deltas) : 0;
+  const avgWords = horses.length ? horses.reduce((s, r) => s + r.words, 0) / horses.length : 0;
+
+  $("kpiChannel").textContent = ch;
+  $("kpiTrack").innerHTML = `
+    <div class="kpi-card">
+      <div class="k">当前筛选书目</div>
+      <div class="v">${subset.length}<small>本</small></div>
+    </div>
+    <div class="kpi-card hot">
+      <div class="k">命中黑马潜力书</div>
+      <div class="v">${horses.length}<small>本</small></div>
+    </div>
+    <div class="kpi-card">
+      <div class="k">今日最高日增在读</div>
+      <div class="v">${maxDelta > 0 ? fmtReads(maxDelta) : "—"}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="k">黑马平均字数</div>
+      <div class="v">${avgWords ? fmtWords(Math.round(avgWords)) : "—"}</div>
+    </div>`;
+  $("kpiDots").innerHTML = KPI_CHANNELS.map((c, i) =>
+    `<button class="dot ${i === state.kpiIndex ? "on" : ""}" data-kpi="${i}" title="${c}"></button>`).join("");
+}
+
+function setKpi(i, stopAuto) {
+  state.kpiIndex = (i + KPI_CHANNELS.length) % KPI_CHANNELS.length;
+  if (stopAuto) { state.autoPlay = false; $("autoPlay").checked = false; clearInterval(state.autoTimer); }
+  renderKPI();
+}
+function toggleAuto(on) {
+  state.autoPlay = on;
+  clearInterval(state.autoTimer);
+  if (on) state.autoTimer = setInterval(() => { state.kpiIndex = (state.kpiIndex + 1) % KPI_CHANNELS.length; renderKPI(); }, 5000);
+}
+
+/* ---------- 渲染：频道胶囊 ---------- */
+function renderChips() {
+  const counts = { "全部频道": state.rows.length };
+  KPI_CHANNELS.forEach((c) => counts[c] = state.rows.filter((r) => r.channel === c).length);
+  $("channelChips").innerHTML = CHANNELS.map((c) => `
+    <button class="chip ${state.channel === c ? "on" : ""}" data-ch="${c}">
+      ${c}<span class="n">${counts[c] || 0}</span>
+    </button>`).join("");
+}
+
+/* ---------- 渲染：表格 ---------- */
+function renderTable() {
+  const rows = currentRows();
+  $("rowCount").textContent = `${rows.length} 本 / 共 ${state.rows.length} 本`;
+  const tips = [];
+  if (state.hotword) tips.push(`热词「${state.hotword}」`);
+  if (state.onlyHorse) tips.push("仅黑马");
+  if (state.keyword.trim()) tips.push(`关键词「${state.keyword.trim()}」`);
+  $("filterTip").textContent = tips.join(" · ");
+
+  if (!rows.length) {
+    $("tbody").innerHTML = `<tr><td colspan="10"><div class="empty">没有符合条件的结果，试试放宽阈值或清除筛选</div></td></tr>`;
+    return;
+  }
+  $("tbody").innerHTML = rows.map((r) => {
+    const tags = r.tags.slice(0, 3).map((t) => `<span class="tag">${esc(t)}</span>`).join("");
+    const horseBadge = r.dark_horse
+      ? `<span class="badge horse" title="${esc(r.horse_reason)}">黑马</span> ` : "";
+    const delta = r.reads_delta == null
+      ? `<span class="diff flat">未知</span>`
+      : (r.reads_delta >= 0 ? `+${fmtReads(r.reads_delta)}` : "-" + fmtReads(Math.abs(r.reads_delta)));
+    return `
+      <tr class="${r.dark_horse ? "horse" : ""}" data-key="${esc(r.key)}">
+        <td><input type="checkbox" class="rowCheck" data-key="${esc(r.key)}" ${state.selected.has(r.key) ? "checked" : ""} /></td>
+        <td class="num"><span class="rank">${r.rank || "—"}</span>${diffHtml(r.rank_diff)}</td>
+        <td>
+          ${horseBadge}<a class="book-title" data-detail="${esc(r.key)}">${esc(r.title)}</a>
+          <div class="meta-line">${esc(r.author)} · ${channelBadge(r.channel)} ${esc(r.rank_type)} · ${esc(r.category)} · ${esc(r.status || "—")}</div>
+          <div>${tags}</div>
+        </td>
+        <td class="num">${r.score != null ? `<span class="rstar">${r.score.toFixed(1)}</span>` : "—"}</td>
+        <td class="num">${r.favorites != null ? fmtReads(r.favorites) : "—"}</td>
+        <td class="num">${fmtWords(r.words)}</td>
+        <td class="num">${fmtReads(r.reads)}</td>
+        <td class="num">${delta}</td>
+        <td class="num">${r.publish_date ? esc(r.publish_date) : "—"}</td>
+        <td>
+          <div class="ops">
+            <button class="mini" data-detail="${esc(r.key)}">详情</button>
+            <a class="mini" href="${esc(r.url || "#")}" target="_blank" rel="noopener" ${r.url ? "" : "disabled"} title="${r.url ? "打开番茄作品页" : "示例数据无真实链接"}">直达</a>
+          </div>
+        </td>
+      </tr>`;
+  }).join("");
+}
+
+/* ---------- 渲染：热词 ---------- */
+function renderHotwords() {
+  const rows = state.rows.filter((r) => state.channel === "全部频道" || r.channel === state.channel);
+  const counter = new Map();
+  rows.forEach((r) => {
+    const blob = `${r.title} ${r.tags.join(" ")} ${r.category} ${r.intro.slice(0, 80)}`;
+    HOTWORD_VOCAB.forEach((w) => { if (blob.includes(w)) counter.set(w, (counter.get(w) || 0) + 1); });
+  });
+  const list = Array.from(counter.entries()).sort((a, b) => b[1] - a[1]).slice(0, 15);
+  const max = list.length ? list[0][1] : 1;
+  $("hotList").innerHTML = list.length ? list.map(([w, n]) => `
+    <li class="${state.hotword === w ? "on" : ""}" data-word="${esc(w)}">
+      <span class="w">${esc(w)}</span>
+      <span class="bar" style="width:${Math.round((n / max) * 46) + 6}px"></span>
+      <span class="c">${n}</span>
+    </li>`).join("") : `<li style="cursor:default;color:var(--ink-2)">当前范围没有命中热词</li>`;
+}
+
+/* ---------- 渲染：元信息 ---------- */
+function renderMeta() {
+  const t = state.todayDoc || {};
+  const kindText = state.meta.kind === "demo"
+    ? "内置演示数据（20 本虚构示例，非真实榜单）"
+    : state.meta.kind === "local"
+      ? "站点快照 today.json"
+      : "手动导入的快照";
+  const dateText = t.date ? String(t.date).replace(/(\d{4})(\d{2})(\d{2})/, "$1-$2-$3") : "—";
+  $("dataMeta").textContent = `数据日期 ${dateText}｜${state.rows.length} 本｜${kindText}`;
+  $("footTime").textContent = stamp(t.generated_at) + (t.date ? `（榜单日 ${dateText}）` : "");
+  $("noticeText").innerHTML = state.meta.kind === "demo"
+    ? `当前显示的是<b>内置演示数据</b>（20 本虚构示例，含两天快照，可演示黑马口径）。要看真实榜单，点右上角「导入快照 JSON」选择 <b>数据快照\\today.json</b> 与 <b>yesterday.json</b>。`
+    : `已载入${kindText}：${state.rows.length} 本${t.compare_with ? "，对比基准 " + String(t.compare_with).replace(/(\d{4})(\d{2})(\d{2})/, "$1-$2-$3") : "，暂无昨日基准（在读日增显示「未知」）"}。`;
+}
+
+function renderAll() {
+  applyThresholds();
+  renderMeta();
+  renderChips();
+  renderKPI();
+  renderTable();
+  renderHotwords();
+}
+
+/* ---------- 载入 ---------- */
+function loadData(todayDoc, prevDoc, meta) {
+  state.todayDoc = todayDoc;
+  state.prevDoc = prevDoc || null;
+  state.meta = meta;
+  state.selected.clear();
+  state.rows = mergeDocs(todayDoc, prevDoc);
+  state.channel = "全部频道";
+  state.hotword = "";
+  state.keyword = "";
+  $("kw").value = "";
+  // KPI 默认落在第一个有数据的频道（真实榜单没有短篇，自动跳过）
+  const firstWithData = KPI_CHANNELS.findIndex((ch) => state.rows.some((r) => r.channel === ch));
+  state.kpiIndex = firstWithData >= 0 ? firstWithData : 0;
+  renderAll();
+  const auto = state.rows.some((r) => r.dark_horse);
+  $("noticeText").innerHTML += auto ? "" : ` <b>提示：</b>当前口径下没有命中黑马，可放宽滑块或在「无昨日基准」时先导入两份快照。`;
+}
+
+function loadDemo() {
+  loadData(DEMO.today, DEMO.prev, { kind: "demo", label: "内置演示数据" });
+  toast("已载入 20 本演示数据");
+}
+
+async function tryAutoLoad() {
+  const pick = async (names) => {
+    for (const name of names) {
+      try {
+        const res = await fetch(name, { cache: "no-store" });
+        if (res.ok) return await res.json();
+      } catch (e) { /* 继续试下一个路径 */ }
+    }
+    return null;
+  };
+  try {
+    const a = await pick(["data/today.json", "today.json"]);
+    if (a && flattenDoc(a).length) {
+      const b = await pick(["data/yesterday.json", "yesterday.json"]);
+      loadData(a, b, { kind: "local", label: "站点 today.json" });
+      return;
+    }
+  } catch (e) { /* 本地 file:// 打开时必然失败，走演示数据 */ }
+  loadDemo();
+}
+
+function handleFiles(fileList) {
+  const files = Array.from(fileList || []);
+  if (!files.length) return;
+  Promise.all(files.map((f) => f.text().then((txt) => ({ name: f.name, doc: JSON.parse(txt) }))))
+    .then((items) => {
+      items.sort((x, y) => String(y.doc.date || "").localeCompare(String(x.doc.date || "")));
+      const today = items[0].doc;
+      const prev = items[1] ? items[1].doc : null;
+      loadData(today, prev, { kind: "import", label: items.map((i) => i.name).join(" + ") });
+      toast(`已导入 ${items.length} 份快照，共 ${state.rows.length} 本`);
+    })
+    .catch((err) => toast("导入失败：" + err.message));
+}
+
+/* ---------- 导出 ---------- */
+function exportCSV() {
+  const rows = currentRows();
+  if (!rows.length) return toast("当前没有可导出的数据");
+  const head = ["排名", "排名变化", "书名", "作者", "频道", "榜单", "分类", "标签", "字数", "当前在读",
+    "在读日增量", "评分", "收藏", "状态", "上架时间", "最近更新", "黑马", "命中原因", "链接"];
+  const body = rows.map((r) => [
+    r.rank, r.rank_diff == null ? "" : r.rank_diff, r.title, r.author, r.channel, r.rank_type, r.category,
+    r.tags.join("、"), r.words, r.reads, r.reads_delta == null ? "" : r.reads_delta,
+    r.score == null ? "" : r.score, r.favorites == null ? "" : r.favorites, r.status,
+    r.publish_date || "", r.last_update || "", r.dark_horse ? "★" : "", r.horse_reason, r.url,
+  ]);
+  const csv = "\ufeff" + [head].concat(body).map((line) =>
+    line.map((v) => `"${String(v == null ? "" : v).replace(/"/g, '""')}"`).join(",")).join("\r\n");
+  const date = (state.todayDoc && state.todayDoc.date) || "export";
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `SHH扫版日报_${date}.csv`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+  toast(`已导出 ${rows.length} 本`);
+}
+
+/* ---------- 详情 ---------- */
+function openDetail(key) {
+  const r = state.rows.find((x) => x.key === key);
+  if (!r) return;
+  $("modalTitle").textContent = r.title;
+  $("modalBody").innerHTML = `
+    <p>${esc(r.intro || "（榜单页没有提供简介）")}</p>
+    <div class="kv">
+      <b>作者</b><span>${esc(r.author)}</span>
+      <b>频道 / 榜单</b><span>${channelBadge(r.channel)} ${esc(r.rank_type)}</span>
+      <b>分类</b><span>${esc(r.category || "—")}</span>
+      <b>当前排名</b><span>${r.rank || "—"} ${r.in_prev && r.rank_diff != null ? "（较昨日 " + (r.rank_diff > 0 ? "+" : "") + r.rank_diff + "）" : "（无昨日基准）"}</span>
+      <b>字数 / 状态</b><span>${fmtWords(r.words)} 字 · ${esc(r.status || "—")}</span>
+      <b>当前在读</b><span>${fmtReads(r.reads)}${r.in_prev && r.reads_delta != null ? "（日增 " + (r.reads_delta >= 0 ? "+" : "") + fmtReads(r.reads_delta) + "）" : "（日增未知）"}</span>
+      <b>评分 / 收藏</b><span>${r.score != null ? r.score.toFixed(1) : "—"} / ${r.favorites != null ? fmtReads(r.favorites) : "—"}${r.score == null && r.favorites == null ? "　（榜单页不提供）" : ""}</span>
+      <b>上架时间</b><span>${r.publish_date || "—"}</span>
+      <b>最近更新</b><span>${r.last_update || "—"}</span>
+      <b>标签</b><span>${r.tags.length ? r.tags.map((t) => `<span class="tag">${esc(t)}</span>`).join("") : "—"}</span>
+      <b>黑马判定</b><span>${r.dark_horse ? `<span class="badge horse">黑马</span> ${esc(r.horse_reason)}` : "未命中当前口径"}</span>
+    </div>`;
+  $("modalFoot").innerHTML = `
+    <a class="btn" href="${esc(r.url || "#")}" target="_blank" rel="noopener" ${r.url ? "" : 'style="opacity:.4;pointer-events:none"'}>打开作品页</a>
+    <button class="btn" id="modalClose2">关闭</button>`;
+  $("modal").classList.add("on");
+  $("modalClose2").onclick = closeModal;
+}
+function closeModal() { $("modal").classList.remove("on"); }
+
+/* ---------- AI 拆解指令 ---------- */
+function targetedRows() {
+  if (state.selected.size) {
+    const rows = state.rows.filter((r) => state.selected.has(r.key));
+    return rows.length ? rows : [];
+  }
+  return currentRows().filter((r) => r.dark_horse).slice(0, 10);
+}
+function buildBrief() {
+  const rows = targetedRows();
+  if (!rows.length) { toast("没有可打包的书目：先勾选，或放宽阈值让黑马出现"); return; }
+  const d = (state.todayDoc && state.todayDoc.date) || "";
+  const dText = String(d).replace(/(\d{4})(\d{2})(\d{2})/, "$1-$2-$3");
+  const p = state.prevDoc && state.prevDoc.date
+    ? String(state.prevDoc.date).replace(/(\d{4})(\d{2})(\d{2})/, "$1-$2-$3") : "无（本次无可比基准）";
+  const lines = rows.map((r, i) => {
+    const parts = [
+      `${i + 1}. 《${r.title}》`,
+      `${r.channel}/${r.rank_type}/${r.category || "未分类"}`,
+      `${fmtWords(r.words)}字`,
+      `当前在读 ${fmtReads(r.reads)}`,
+      r.reads_delta != null ? `日增 ${r.reads_delta >= 0 ? "+" : ""}${fmtReads(r.reads_delta)}` : "日增 未知",
+      `排名 ${r.rank || "—"}${r.rank_diff != null ? "（" + (r.rank_diff > 0 ? "↑" : r.rank_diff < 0 ? "↓" : "") + Math.abs(r.rank_diff) + "）" : ""}`,
+      `标签：${r.tags.length ? r.tags.join("、") : "无"}`,
+      `简介：${(r.intro || "").slice(0, 120)}`,
+    ];
+    return parts.join("｜");
+  }).join("\n");
+
+  return `# 角色设定
+你是一名拥有 10 年经验的番茄小说网文主编，极其擅长拆解免费阅读算法逻辑、黄金三章留存技巧以及下沉市场爽点。
+
+# 输入数据
+扫榜日期：${dText}（对比基准：${p}）
+黑马口径：字数 ≤ ${(state.maxWords / 10000).toFixed(0)} 万字，且（单日在读增量 ≥ ${fmtReads(state.minDelta)} 或 排名单日跃升 ≥ ${state.minJump} 位）
+共 ${rows.length} 本：
+
+${lines}
+
+# 分析任务
+请基于番茄免费阅读「重开篇留存、重情绪价值、重清晰人设」的推流机制，对这批黑马作品做扫榜复盘：
+1. **书名公式提炼**：拆解书名结构（如【身份反差 + 金手指 + 极致结果】），总结当前最吸量的 3 个标题句式，并给出可套用的填空模板。
+2. **核心冲突与钩子**：逐本提炼简介展示的「前 3 章核心矛盾」和「读者代入爽点」，标注哪一类钩子最适合做开篇第一幕。
+3. **微创新风向**：对比传统老套路，这批新书在「人设、金手指限制条件、世界观背景」上做了哪些微创新？
+4. **选题建议**：如果现在要开一本同赛道新书，结合上述风向给 3 个具备高完读潜力的备选大纲（含书名、核心金手指、开篇第一幕场景、前 3 章钩子节奏）。
+5. **避坑提醒**：这批书里哪些元素已经过密（同类扎堆），现在跟进会踩什么坑。`;
+}
+function openBrief() {
+  const text = buildBrief();
+  if (!text) return;
+  $("modalTitle").textContent = "资深主编 · 爆款黑马拆解指令（可直接粘贴给 AI）";
+  $("modalBody").innerHTML = `<textarea id="briefText" spellcheck="false"></textarea>`;
+  $("briefText").value = text;
+  $("modalFoot").innerHTML = `
+    <button class="btn" id="btnCopy">复制全文</button>
+    <button class="btn" id="modalClose3">关闭</button>`;
+  $("modal").classList.add("on");
+  $("modalClose3").onclick = closeModal;
+  $("btnCopy").onclick = () => {
+    const el = $("briefText");
+    el.select();
+    const done = () => toast("已复制，去粘贴给 AI 吧");
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(el.value).then(done).catch(() => { document.execCommand("copy"); done(); });
+    } else { document.execCommand("copy"); done(); }
+  };
+}
+
+/* ---------- 分享与暗号 ---------- */
+function siteUrlNow() {
+  if (CONFIG.siteUrl) return CONFIG.siteUrl;
+  if (location.protocol === "file:") return "（本地文件打开，暂无网址；上线后这里会显示你的固定网址）";
+  return location.origin + location.pathname;
+}
+
+function openShare() {
+  const code = CONFIG.accessPasscode;
+  const url = siteUrlNow();
+  $("modalTitle").textContent = "分享与暗号";
+  $("modalBody").innerHTML = `
+    <p>把网址发给朋友（或者自己手机）就能看当天榜单。手机端建议加到主屏，像一个 App 一样点开。</p>
+    <div class="share-row">
+      <input id="shareUrl" readonly value="${esc(url)}" />
+      <button class="btn" id="btnCopyUrl">复制网址</button>
+    </div>
+
+    <p style="margin-top:14px"><b>访问暗号</b>　当前状态：${code
+      ? `已开启（暗号：<code>${esc(code)}</code>，改暗号请编辑 index.html 顶部 CONFIG.accessPasscode）`
+      : "未开启，任何人拿到网址都能看。想加锁就编辑 index.html 顶部 <code>CONFIG.accessPasscode</code> 填一个暗号。"}</p>
+    <div class="share-row">
+      <input id="sharePass" placeholder="临时输一个暗号，试试锁屏效果" />
+      <button class="btn" id="btnPreviewLock">预览锁定效果</button>
+    </div>
+    <p style="font-size:12px;color:var(--ink-2);margin:-6px 0 6px">预览只在本次浏览器会话生效，不会改动文件；解锁时输入你刚填的暗号即可。</p>
+
+    <div class="steps">
+      <b>iPhone / iPad 加到主屏幕</b>
+      <ol>
+        <li>用 Safari 打开上面的网址</li>
+        <li>点底部「分享」按钮（方框带箭头）</li>
+        <li>下滑选「添加到主屏幕」→ 命名「SHH扫榜」→ 添加</li>
+      </ol>
+    </div>
+    <div class="steps">
+      <b>Android 加到主屏幕</b>
+      <ol>
+        <li>用 Chrome 打开上面的网址</li>
+        <li>点右上角「⋮」菜单</li>
+        <li>选「添加到主屏幕」/「安装应用」→ 确认</li>
+      </ol>
+    </div>`;
+  $("modalFoot").innerHTML = `<button class="btn" id="modalClose4">关闭</button>`;
+  $("modal").classList.add("on");
+  $("modalClose4").onclick = closeModal;
+  $("btnCopyUrl").onclick = () => {
+    if (location.protocol === "file:") return toast("本地文件没有网址，上线后才有");
+    copyText(url, "网址已复制");
+  };
+  $("btnPreviewLock").onclick = () => {
+    const tmp = $("sharePass").value.trim();
+    if (!tmp) return toast("先输一个临时暗号");
+    CONFIG.accessPasscode = tmp;
+    sessionStorage.removeItem("shh_pass");
+    applyGate();
+    closeModal();
+    toast("已按临时暗号锁屏，输入它即可解锁");
+  };
+}
+
+function copyText(text, okMsg) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(() => toast(okMsg)).catch(() => fallbackCopy(text, okMsg));
+  } else {
+    fallbackCopy(text, okMsg);
+  }
+}
+function fallbackCopy(text, okMsg) {
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  ta.style.position = "fixed";
+  ta.style.opacity = "0";
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand("copy"); toast(okMsg); } catch (e) { toast("复制失败，请手动选中"); }
+  document.body.removeChild(ta);
+}
+
+/* ---------- 暗号门 ---------- */
+function applyGate() {
+  const code = CONFIG.accessPasscode;
+  if (!code) { $("gate").classList.remove("on"); return; }
+  const passed = sessionStorage.getItem("shh_pass") === code;
+  $("gate").classList.toggle("on", !passed);
+  if (!passed) setTimeout(() => { try { $("gateInput").focus(); } catch (e) {} }, 50);
+}
+function tryUnlock() {
+  const code = CONFIG.accessPasscode;
+  const val = $("gateInput").value.trim();
+  if (!code) { applyGate(); return; }
+  if (val === code) {
+    sessionStorage.setItem("shh_pass", val);
+    $("gateErr").textContent = "";
+    $("gateInput").value = "";
+    applyGate();
+    toast("暗号正确，欢迎回来");
+  } else {
+    $("gateErr").textContent = "暗号不对，再试一次";
+    $("gateInput").value = "";
+    $("gateInput").focus();
+  }
+}
+
+/* ---------- 事件绑定 ---------- */
+function bind() {
+  $("maxWords").addEventListener("input", (e) => {
+    state.maxWords = Number(e.target.value) * 10000;
+    $("vMaxWords").textContent = e.target.value + " 万字";
+    renderAll();
+  });
+  $("minDelta").addEventListener("input", (e) => {
+    state.minDelta = Math.round(Number(e.target.value) * 10000);
+    $("vMinDelta").textContent = Number(e.target.value).toFixed(1) + " 万";
+    renderAll();
+  });
+  $("minJump").addEventListener("input", (e) => {
+    state.minJump = Number(e.target.value);
+    $("vMinJump").textContent = e.target.value + " 位";
+    renderAll();
+  });
+  $("sortBy").addEventListener("change", (e) => { state.sortBy = e.target.value; renderTable(); });
+  $("kw").addEventListener("input", (e) => { state.keyword = e.target.value; renderKPI(); renderTable(); });
+  $("onlyHorse").addEventListener("click", () => {
+    state.onlyHorse = !state.onlyHorse;
+    $("onlyHorse").classList.toggle("on", state.onlyHorse);
+    renderKPI(); renderTable();
+  });
+  $("channelChips").addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-ch]");
+    if (!btn) return;
+    state.channel = btn.dataset.ch;
+    renderChips(); renderKPI(); renderTable(); renderHotwords();
+  });
+  $("hotList").addEventListener("click", (e) => {
+    const li = e.target.closest("[data-word]");
+    if (!li) return;
+    state.hotword = state.hotword === li.dataset.word ? "" : li.dataset.word;
+    renderHotwords(); renderKPI(); renderTable();
+  });
+  $("btnClearFilter").addEventListener("click", () => {
+    state.channel = "全部频道"; state.keyword = ""; state.hotword = "";
+    state.onlyHorse = false; $("kw").value = "";
+    $("onlyHorse").classList.remove("on");
+    renderAll();
+  });
+  $("kpiPrev").addEventListener("click", () => setKpi(state.kpiIndex - 1, true));
+  $("kpiNext").addEventListener("click", () => setKpi(state.kpiIndex + 1, true));
+  $("kpiDots").addEventListener("click", (e) => {
+    const d = e.target.closest("[data-kpi]");
+    if (d) setKpi(Number(d.dataset.kpi), true);
+  });
+  $("autoPlay").addEventListener("change", (e) => toggleAuto(e.target.checked));
+
+  $("tbody").addEventListener("click", (e) => {
+    const detail = e.target.closest("[data-detail]");
+    if (detail) { openDetail(detail.dataset.detail); return; }
+  });
+  $("tbody").addEventListener("change", (e) => {
+    const cb = e.target.closest(".rowCheck");
+    if (!cb) return;
+    if (cb.checked) state.selected.add(cb.dataset.key); else state.selected.delete(cb.dataset.key);
+  });
+  $("checkAll").addEventListener("change", (e) => {
+    const rows = currentRows();
+    if (e.target.checked) rows.forEach((r) => state.selected.add(r.key));
+    else rows.forEach((r) => state.selected.delete(r.key));
+    renderTable();
+  });
+
+  $("btnImport").addEventListener("click", () => $("filePicker").click());
+  $("filePicker").addEventListener("change", (e) => { handleFiles(e.target.files); e.target.value = ""; });
+  $("btnExport").addEventListener("click", exportCSV);
+  $("btnBrief").addEventListener("click", openBrief);
+  $("btnDemo").addEventListener("click", loadDemo);
+  $("btnShare").addEventListener("click", openShare);
+  $("gateBtn").addEventListener("click", tryUnlock);
+  $("gateInput").addEventListener("keydown", (e) => { if (e.key === "Enter") tryUnlock(); });
+  $("modalClose").addEventListener("click", closeModal);
+  $("modal").addEventListener("click", (e) => { if (e.target.id === "modal") closeModal(); });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeModal();
+    if (e.key === "ArrowLeft" && !e.target.matches("input,textarea")) setKpi(state.kpiIndex - 1, true);
+    if (e.key === "ArrowRight" && !e.target.matches("input,textarea")) setKpi(state.kpiIndex + 1, true);
+  });
+
+  // 拖拽导入
+  document.addEventListener("dragover", (e) => e.preventDefault());
+  document.addEventListener("drop", (e) => {
+    e.preventDefault();
+    if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) handleFiles(e.dataTransfer.files);
+  });
+}
+
+/* ---------- 启动 ---------- */
+function boot() {
+  $("verTag").textContent = VERSION;
+  $("footVer").textContent = VERSION;
+  applyGate();
+  bind();
+  toggleAuto(true);
+  tryAutoLoad();
+}
+boot();
+</script>
+</body>
+</html>
