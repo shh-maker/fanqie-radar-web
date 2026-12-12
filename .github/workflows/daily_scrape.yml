@@ -2,7 +2,6 @@ name: 每日扫榜更新
 
 on:
   schedule:
-    # UTC 00:30 = 北京时间 08:30；GitHub 定时任务可能延迟几分钟到十几分钟
     - cron: "30 0 * * *"
   workflow_dispatch: {}
 
@@ -16,7 +15,7 @@ concurrency:
 jobs:
   scrape:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - name: 拉取仓库
         uses: actions/checkout@v4
@@ -26,7 +25,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: 采集公开榜单并生成 today.json
+      - name: 采集番茄 + 七猫公开榜单并生成 today.json
         run: python collect.py --data . --limit 10 --sleep 1
 
       - name: 校验产出
@@ -34,11 +33,13 @@ jobs:
           python - <<'PY'
           import json, pathlib
           p = pathlib.Path("today.json")
-          assert p.exists(), "没有生成 today.json"
+          assert p.exists(), "no today.json"
           doc = json.loads(p.read_text(encoding="utf-8"))
+          counts = doc.get("platform_counts", {})
           n = len(doc.get("books", []))
-          print("书目数:", n, "日期:", doc.get("date"))
-          assert n >= 200, f"书目过少（{n}），疑似被风控，本次不提交"
+          print("books:", n, "date:", doc.get("date"), "platforms:", counts)
+          assert counts.get("番茄", 0) >= 200, "fanqie too few"
+          assert n >= 300, "total too few"
           PY
 
       - name: 提交数据变更
@@ -47,8 +48,8 @@ jobs:
           git config user.email "actions@users.noreply.github.com"
           git add today.json yesterday.json
           if git diff --cached --quiet; then
-            echo "数据无变化，跳过提交"
+            echo "no change, skip"
           else
-            git commit -m "chore(data): $(date -u '+%Y-%m-%d') 榜单快照更新"
+            git commit -m "chore(data): $(date -u '+%Y-%m-%d') update"
             git push
           fi
