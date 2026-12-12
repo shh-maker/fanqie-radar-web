@@ -1,0 +1,54 @@
+name: 每日扫榜更新
+
+on:
+  schedule:
+    # UTC 00:30 = 北京时间 08:30；GitHub 定时任务可能延迟几分钟到十几分钟
+    - cron: "30 0 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-scrape
+  cancel-in-progress: false
+
+jobs:
+  scrape:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: 拉取仓库
+        uses: actions/checkout@v4
+
+      - name: 准备 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 采集公开榜单并生成 today.json
+        run: python collect.py --data . --limit 10 --sleep 1
+
+      - name: 校验产出
+        run: |
+          python - <<'PY'
+          import json, pathlib
+          p = pathlib.Path("today.json")
+          assert p.exists(), "没有生成 today.json"
+          doc = json.loads(p.read_text(encoding="utf-8"))
+          n = len(doc.get("books", []))
+          print("书目数:", n, "日期:", doc.get("date"))
+          assert n >= 200, f"书目过少（{n}），疑似被风控，本次不提交"
+          PY
+
+      - name: 提交数据变更
+        run: |
+          git config user.name "shh-radar-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add today.json yesterday.json
+          if git diff --cached --quiet; then
+            echo "数据无变化，跳过提交"
+          else
+            git commit -m "chore(data): $(date -u '+%Y-%m-%d') 榜单快照更新"
+            git push
+          fi
