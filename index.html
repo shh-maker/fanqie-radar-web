@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>SHH-番茄扫版工作台 v1.1.0</title>
+<title>SHH扫榜工作台（番茄 · 七猫） v1.2.0</title>
 <style>
   :root{
     --coral:#e0553f; --coral-dark:#b93d2a; --amber:#fff6e9; --amber-2:#ffe9d2;
@@ -146,6 +146,8 @@
   .badge.female{background:#ffe7f1;color:#b02b6a}
   .badge.short{background:#e9f8f3;color:#0f7a63}
   .badge.horse{background:var(--coral);color:#fff}
+  .badge.plat-fq{background:#fff2e0;color:#a4551b}
+  .badge.plat-qm{background:#e8f3ea;color:#2f6b3f}
   .rstar{font-weight:700;color:var(--gold)}
   .ops{display:flex;gap:6px}
   .mini{
@@ -229,7 +231,7 @@
   <div class="brand">
     <div class="logo">SHH</div>
     <div>
-      <h1>SHH-番茄扫版工作台</h1>
+      <h1>SHH扫榜工作台</h1>
       <div class="sub" id="dataMeta">正在载入数据…</div>
     </div>
   </div>
@@ -262,6 +264,7 @@
   <button class="kpi-nav next" id="kpiNext" title="下一个频道">›</button>
 </section>
 
+<section class="chips" id="platformChips"></section>
 <section class="chips" id="channelChips"></section>
 
 <section class="controls">
@@ -317,8 +320,8 @@
             <th style="width:62px">评分</th>
             <th style="width:70px">收藏</th>
             <th style="width:74px">字数</th>
-            <th style="width:82px">当前在读</th>
-            <th style="width:88px">在读日增</th>
+            <th style="width:82px" id="thReads">当前在读</th>
+            <th style="width:88px" id="thDelta">在读日增</th>
             <th style="width:88px">上架时间</th>
             <th style="width:96px">操作</th>
           </tr>
@@ -335,7 +338,7 @@
 </main>
 
 <footer>
-  <span>SHH-番茄扫版工作台 <b id="footVer">v1.1.0</b></span>
+  <span>SHH扫榜工作台 <b id="footVer">v1.2.0</b></span>
   <span>数据更新时间：<b id="footTime">—</b></span>
   <span class="sp">仅采集番茄公开榜单元数据，不抓正文｜评分/收藏/上架时间为榜单页不提供的字段，显示为「—」</span>
 </footer>
@@ -353,7 +356,7 @@
 <div class="gate" id="gate">
   <div class="gate-box">
     <div class="logo">SHH</div>
-    <h2>SHH-番茄扫版工作台</h2>
+    <h2>SHH扫榜工作台</h2>
     <p>这个工作台设了访问暗号，输入后查看榜单。</p>
     <input type="password" id="gateInput" placeholder="请输入暗号" autocomplete="off" />
     <button class="btn" id="gateBtn">进入工作台</button>
@@ -364,10 +367,10 @@
 
 <script>
 /* =========================================================
-   SHH-番茄扫版工作台 v1.0.0
+   SHH扫榜工作台 v1.2.0
    单文件、零依赖；数据口径见 采集脚本/README.md
    ========================================================= */
-const VERSION = "v1.1.0";
+const VERSION = "v1.2.0";
 
 /* =========================================================
    站点配置（上线前只改这里）
@@ -388,10 +391,11 @@ const HOTWORD_VOCAB = ["总裁","重生","穿越","系统","玄学","娇妻","�
 
 const CHANNELS = ["全部频道", "短篇", "女频", "男频"];
 const KPI_CHANNELS = ["短篇", "女频", "男频"];
+const PLATFORMS = ["全部平台", "番茄", "七猫"];
 
 const state = {
   todayDoc: null, prevDoc: null, meta: { kind: "demo", label: "" },
-  rows: [], channel: "全部频道", keyword: "", hotword: "",
+  rows: [], channel: "全部频道", platform: "全部平台", keyword: "", hotword: "",
   onlyHorse: false, sortBy: "delta",
   maxWords: 300000, minDelta: 20000, minJump: 10,
   kpiIndex: 0, autoPlay: true, autoTimer: null, selected: new Set(),
@@ -442,6 +446,15 @@ function channelBadge(ch) {
   const cls = ch === "男频" ? "male" : ch === "女频" ? "female" : "short";
   return `<span class="badge ${cls}">${esc(ch || "未知")}</span>`;
 }
+function platformBadge(p) {
+  const cls = p === "七猫" ? "qm" : "fq";
+  return `<span class="badge plat-${cls}">${esc(p || "番茄")}</span>`;
+}
+function metricLabel() {
+  if (state.platform === "七猫") return "热度";
+  if (state.platform === "番茄") return "在读";
+  return "在读/热度";
+}
 function diffHtml(d) {
   if (d === null || d === undefined) return `<span class="diff flat">—</span>`;
   if (d > 0) return `<span class="diff up">↑${d}</span>`;
@@ -467,9 +480,12 @@ function normalizeBook(b, i, docLabel) {
   const reads = Number(b.reads) || parseReads(b.reads_text || b.reads);
   const tags = Array.isArray(b.tags) ? b.tags : [];
   const id = String(b.id || b.bookid || b.book_id || "") || `k:${title}|${author}`;
+  const platform = b.platform || "番茄";
   return {
     key: id || `row-${i}`,
     id: String(b.id || b.bookid || b.book_id || ""),
+    platform,
+    metric: b.metric || (platform === "七猫" ? "热度" : "在读"),
     title, author,
     channel: b.channel || b.gender_label || "",
     rank_type: b.rank_type || b.rankType || docLabel || "",
@@ -528,6 +544,7 @@ function applyThresholds() {
 function currentRows() {
   const kw = state.keyword.trim().toLowerCase();
   let rows = state.rows.filter((r) => {
+    if (state.platform !== "全部平台" && r.platform !== state.platform) return false;
     if (state.channel !== "全部频道" && r.channel !== state.channel) return false;
     if (state.onlyHorse && !r.dark_horse) return false;
     if (state.hotword) {
@@ -553,8 +570,16 @@ function currentRows() {
 }
 
 /* ---------- 渲染：KPI ---------- */
+function activeKpiChannels() {
+  const live = KPI_CHANNELS.filter((c) =>
+    state.rows.some((r) => r.channel === c && (state.platform === "全部平台" || r.platform === state.platform)));
+  return live.length ? live : KPI_CHANNELS;
+}
+
 function renderKPI() {
+  const kpis = activeKpiChannels();
   const base = state.rows.filter((r) => {
+    if (state.platform !== "全部平台" && r.platform !== state.platform) return false;
     if (state.channel !== "全部频道" && r.channel !== state.channel) return false;
     if (state.onlyHorse && !r.dark_horse) return false;
     if (state.hotword) {
@@ -568,14 +593,16 @@ function renderKPI() {
     }
     return true;
   });
-  const ch = KPI_CHANNELS[state.kpiIndex];
+  state.kpiIndex = Math.min(state.kpiIndex, kpis.length - 1);
+  const ch = kpis[state.kpiIndex];
   const subset = base.filter((r) => r.channel === ch);
   const horses = subset.filter((r) => r.dark_horse);
   const deltas = subset.map((r) => r.reads_delta).filter((v) => v != null);
   const maxDelta = deltas.length ? Math.max.apply(null, deltas) : 0;
   const avgWords = horses.length ? horses.reduce((s, r) => s + r.words, 0) / horses.length : 0;
 
-  $("kpiChannel").textContent = ch;
+  $("kpiChannel").textContent = ch + (state.platform === "全部平台" ? "" : " · " + state.platform);
+  const mLabel = metricLabel();
   $("kpiTrack").innerHTML = `
     <div class="kpi-card">
       <div class="k">当前筛选书目</div>
@@ -586,26 +613,30 @@ function renderKPI() {
       <div class="v">${horses.length}<small>本</small></div>
     </div>
     <div class="kpi-card">
-      <div class="k">今日最高日增在读</div>
+      <div class="k">今日最高日增${mLabel}</div>
       <div class="v">${maxDelta > 0 ? fmtReads(maxDelta) : "—"}</div>
     </div>
     <div class="kpi-card">
       <div class="k">黑马平均字数</div>
       <div class="v">${avgWords ? fmtWords(Math.round(avgWords)) : "—"}</div>
     </div>`;
-  $("kpiDots").innerHTML = KPI_CHANNELS.map((c, i) =>
+  $("kpiDots").innerHTML = kpis.map((c, i) =>
     `<button class="dot ${i === state.kpiIndex ? "on" : ""}" data-kpi="${i}" title="${c}"></button>`).join("");
 }
 
 function setKpi(i, stopAuto) {
-  state.kpiIndex = (i + KPI_CHANNELS.length) % KPI_CHANNELS.length;
+  const n = activeKpiChannels().length;
+  state.kpiIndex = ((i % n) + n) % n;
   if (stopAuto) { state.autoPlay = false; $("autoPlay").checked = false; clearInterval(state.autoTimer); }
   renderKPI();
 }
 function toggleAuto(on) {
   state.autoPlay = on;
   clearInterval(state.autoTimer);
-  if (on) state.autoTimer = setInterval(() => { state.kpiIndex = (state.kpiIndex + 1) % KPI_CHANNELS.length; renderKPI(); }, 5000);
+  if (on) state.autoTimer = setInterval(() => {
+    state.kpiIndex = (state.kpiIndex + 1) % activeKpiChannels().length;
+    renderKPI();
+  }, 5000);
 }
 
 /* ---------- 渲染：频道胶囊 ---------- */
@@ -616,11 +647,22 @@ function renderChips() {
     <button class="chip ${state.channel === c ? "on" : ""}" data-ch="${c}">
       ${c}<span class="n">${counts[c] || 0}</span>
     </button>`).join("");
+
+  const pCounts = { "全部平台": state.rows.length };
+  PLATFORMS.slice(1).forEach((p) => pCounts[p] = state.rows.filter((r) => r.platform === p).length);
+  const present = PLATFORMS.filter((p) => p === "全部平台" || pCounts[p] > 0);
+  $("platformChips").innerHTML = present.map((p) => `
+    <button class="chip plat ${state.platform === p ? "on" : ""}" data-plat="${p}">
+      ${p}<span class="n">${pCounts[p] || 0}</span>
+    </button>`).join("");
 }
 
 /* ---------- 渲染：表格 ---------- */
 function renderTable() {
   const rows = currentRows();
+  const mLabel = metricLabel();
+  $("thReads").textContent = "当前" + mLabel;
+  $("thDelta").textContent = mLabel + "日增";
   $("rowCount").textContent = `${rows.length} 本 / 共 ${state.rows.length} 本`;
   const tips = [];
   if (state.hotword) tips.push(`热词「${state.hotword}」`);
@@ -645,7 +687,7 @@ function renderTable() {
         <td class="num"><span class="rank">${r.rank || "—"}</span>${diffHtml(r.rank_diff)}</td>
         <td>
           ${horseBadge}<a class="book-title" data-detail="${esc(r.key)}">${esc(r.title)}</a>
-          <div class="meta-line">${esc(r.author)} · ${channelBadge(r.channel)} ${esc(r.rank_type)} · ${esc(r.category)} · ${esc(r.status || "—")}</div>
+          <div class="meta-line">${esc(r.author)} · ${platformBadge(r.platform)} ${channelBadge(r.channel)} ${esc(r.rank_type)} · ${esc(r.category)} · ${esc(r.status || "—")}</div>
           <div>${tags}</div>
         </td>
         <td class="num">${r.score != null ? `<span class="rstar">${r.score.toFixed(1)}</span>` : "—"}</td>
@@ -666,7 +708,9 @@ function renderTable() {
 
 /* ---------- 渲染：热词 ---------- */
 function renderHotwords() {
-  const rows = state.rows.filter((r) => state.channel === "全部频道" || r.channel === state.channel);
+  const rows = state.rows.filter((r) =>
+    (state.channel === "全部频道" || r.channel === state.channel) &&
+    (state.platform === "全部平台" || r.platform === state.platform));
   const counter = new Map();
   rows.forEach((r) => {
     const blob = `${r.title} ${r.tags.join(" ")} ${r.category} ${r.intro.slice(0, 80)}`;
@@ -691,7 +735,12 @@ function renderMeta() {
       ? "站点快照 today.json"
       : "手动导入的快照";
   const dateText = t.date ? String(t.date).replace(/(\d{4})(\d{2})(\d{2})/, "$1-$2-$3") : "—";
-  $("dataMeta").textContent = `数据日期 ${dateText}｜${state.rows.length} 本｜${kindText}`;
+  const platCounts = {};
+  state.rows.forEach((r) => platCounts[r.platform] = (platCounts[r.platform] || 0) + 1);
+  const platText = Object.keys(platCounts).length > 1
+    ? "（" + Object.entries(platCounts).map(([p, n]) => `${p} ${n}`).join(" · ") + "）"
+    : "";
+  $("dataMeta").textContent = `数据日期 ${dateText}｜${state.rows.length} 本${platText}｜${kindText}`;
   $("footTime").textContent = stamp(t.generated_at) + (t.date ? `（榜单日 ${dateText}）` : "");
   $("noticeText").innerHTML = state.meta.kind === "demo"
     ? `当前显示的是<b>内置演示数据</b>（20 本虚构示例，含两天快照，可演示黑马口径）。要看真实榜单，点右上角「导入快照 JSON」选择 <b>数据快照\\today.json</b> 与 <b>yesterday.json</b>。`
@@ -715,6 +764,7 @@ function loadData(todayDoc, prevDoc, meta) {
   state.selected.clear();
   state.rows = mergeDocs(todayDoc, prevDoc);
   state.channel = "全部频道";
+  state.platform = "全部平台";
   state.hotword = "";
   state.keyword = "";
   $("kw").value = "";
@@ -770,10 +820,11 @@ function handleFiles(fileList) {
 function exportCSV() {
   const rows = currentRows();
   if (!rows.length) return toast("当前没有可导出的数据");
-  const head = ["排名", "排名变化", "书名", "作者", "频道", "榜单", "分类", "标签", "字数", "当前在读",
-    "在读日增量", "评分", "收藏", "状态", "上架时间", "最近更新", "黑马", "命中原因", "链接"];
+  const mLabel = metricLabel();
+  const head = ["平台", "排名", "排名变化", "书名", "作者", "频道", "榜单", "分类", "标签", "字数", `当前${mLabel}`,
+    `${mLabel}日增`, "评分", "收藏", "状态", "上架时间", "最近更新", "黑马", "命中原因", "链接"];
   const body = rows.map((r) => [
-    r.rank, r.rank_diff == null ? "" : r.rank_diff, r.title, r.author, r.channel, r.rank_type, r.category,
+    r.platform, r.rank, r.rank_diff == null ? "" : r.rank_diff, r.title, r.author, r.channel, r.rank_type, r.category,
     r.tags.join("、"), r.words, r.reads, r.reads_delta == null ? "" : r.reads_delta,
     r.score == null ? "" : r.score, r.favorites == null ? "" : r.favorites, r.status,
     r.publish_date || "", r.last_update || "", r.dark_horse ? "★" : "", r.horse_reason, r.url,
@@ -798,12 +849,13 @@ function openDetail(key) {
   $("modalBody").innerHTML = `
     <p>${esc(r.intro || "（榜单页没有提供简介）")}</p>
     <div class="kv">
+      <b>平台</b><span>${platformBadge(r.platform)}</span>
       <b>作者</b><span>${esc(r.author)}</span>
       <b>频道 / 榜单</b><span>${channelBadge(r.channel)} ${esc(r.rank_type)}</span>
       <b>分类</b><span>${esc(r.category || "—")}</span>
       <b>当前排名</b><span>${r.rank || "—"} ${r.in_prev && r.rank_diff != null ? "（较昨日 " + (r.rank_diff > 0 ? "+" : "") + r.rank_diff + "）" : "（无昨日基准）"}</span>
       <b>字数 / 状态</b><span>${fmtWords(r.words)} 字 · ${esc(r.status || "—")}</span>
-      <b>当前在读</b><span>${fmtReads(r.reads)}${r.in_prev && r.reads_delta != null ? "（日增 " + (r.reads_delta >= 0 ? "+" : "") + fmtReads(r.reads_delta) + "）" : "（日增未知）"}</span>
+      <b>当前${esc(r.metric || "在读")}</b><span>${fmtReads(r.reads)}${r.in_prev && r.reads_delta != null ? "（日增 " + (r.reads_delta >= 0 ? "+" : "") + fmtReads(r.reads_delta) + "）" : "（日增未知）"}</span>
       <b>评分 / 收藏</b><span>${r.score != null ? r.score.toFixed(1) : "—"} / ${r.favorites != null ? fmtReads(r.favorites) : "—"}${r.score == null && r.favorites == null ? "　（榜单页不提供）" : ""}</span>
       <b>上架时间</b><span>${r.publish_date || "—"}</span>
       <b>最近更新</b><span>${r.last_update || "—"}</span>
@@ -836,9 +888,9 @@ function buildBrief() {
   const lines = rows.map((r, i) => {
     const parts = [
       `${i + 1}. 《${r.title}》`,
-      `${r.channel}/${r.rank_type}/${r.category || "未分类"}`,
+      `【${r.platform}】${r.channel}/${r.rank_type}/${r.category || "未分类"}`,
       `${fmtWords(r.words)}字`,
-      `当前在读 ${fmtReads(r.reads)}`,
+      `当前${r.metric || "在读"} ${fmtReads(r.reads)}`,
       r.reads_delta != null ? `日增 ${r.reads_delta >= 0 ? "+" : ""}${fmtReads(r.reads_delta)}` : "日增 未知",
       `排名 ${r.rank || "—"}${r.rank_diff != null ? "（" + (r.rank_diff > 0 ? "↑" : r.rank_diff < 0 ? "↓" : "") + Math.abs(r.rank_diff) + "）" : ""}`,
       `标签：${r.tags.length ? r.tags.join("、") : "无"}`,
@@ -848,18 +900,19 @@ function buildBrief() {
   }).join("\n");
 
   return `# 角色设定
-你是一名拥有 10 年经验的番茄小说网文主编，极其擅长拆解免费阅读算法逻辑、黄金三章留存技巧以及下沉市场爽点。
+你是一名拥有 10 年经验的番茄 / 七猫双平台网文主编，极其擅长拆解免费阅读算法逻辑、黄金三章留存技巧以及下沉市场爽点，并且熟悉「同一题材在番茄和七猫的表现差异」。
 
 # 输入数据
 扫榜日期：${dText}（对比基准：${p}）
-黑马口径：字数 ≤ ${(state.maxWords / 10000).toFixed(0)} 万字，且（单日在读增量 ≥ ${fmtReads(state.minDelta)} 或 排名单日跃升 ≥ ${state.minJump} 位）
+黑马口径：字数 ≤ ${(state.maxWords / 10000).toFixed(0)} 万字，且（单日${metricLabel() === "热度" ? "热度" : "在读"}增量 ≥ ${fmtReads(state.minDelta)} 或 排名单日跃升 ≥ ${state.minJump} 位）
+数据说明：番茄的「在读」与七猫的「热度」是两套不同量纲，不可直接比大小，只能各自在本平台内看变化。
 共 ${rows.length} 本：
 
 ${lines}
 
 # 分析任务
-请基于番茄免费阅读「重开篇留存、重情绪价值、重清晰人设」的推流机制，对这批黑马作品做扫榜复盘：
-1. **书名公式提炼**：拆解书名结构（如【身份反差 + 金手指 + 极致结果】），总结当前最吸量的 3 个标题句式，并给出可套用的填空模板。
+请基于番茄 / 七猫免费阅读「重开篇留存、重情绪价值、重清晰人设」的推流机制，对这批黑马作品做扫榜复盘：
+1. **书名公式提炼**：拆解书名结构（如【身份反差 + 金手指 + 极致结果】），总结当前最吸量的 3 个标题句式，并给出可套用的填空模板；若同时出现两个平台的书，请指出两平台书名偏好的差异。
 2. **核心冲突与钩子**：逐本提炼简介展示的「前 3 章核心矛盾」和「读者代入爽点」，标注哪一类钩子最适合做开篇第一幕。
 3. **微创新风向**：对比传统老套路，这批新书在「人设、金手指限制条件、世界观背景」上做了哪些微创新？
 4. **选题建议**：如果现在要开一本同赛道新书，结合上述风向给 3 个具备高完读潜力的备选大纲（含书名、核心金手指、开篇第一幕场景、前 3 章钩子节奏）。
@@ -1014,6 +1067,12 @@ function bind() {
     $("onlyHorse").classList.toggle("on", state.onlyHorse);
     renderKPI(); renderTable();
   });
+  $("platformChips").addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-plat]");
+    if (!btn) return;
+    state.platform = btn.dataset.plat;
+    renderChips(); renderKPI(); renderTable(); renderHotwords();
+  });
   $("channelChips").addEventListener("click", (e) => {
     const btn = e.target.closest("[data-ch]");
     if (!btn) return;
@@ -1027,7 +1086,7 @@ function bind() {
     renderHotwords(); renderKPI(); renderTable();
   });
   $("btnClearFilter").addEventListener("click", () => {
-    state.channel = "全部频道"; state.keyword = ""; state.hotword = "";
+    state.channel = "全部频道"; state.platform = "全部平台"; state.keyword = ""; state.hotword = "";
     state.onlyHorse = false; $("kw").value = "";
     $("onlyHorse").classList.remove("on");
     renderAll();

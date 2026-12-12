@@ -1,12 +1,15 @@
 # -*- coding: utf-8 -*-
-"""SHH 番茄扫榜 · 云端每日采集（GitHub Actions 专用）v1.1.0
+"""SHH 扫榜工作台 · 云端每日采集（GitHub Actions 专用）v1.2.0
 
-与本地 `采集脚本/fanqie_collect.py` 同一套口径，但**不依赖本地任何目录**：
-只读番茄公开榜单页，产出站点用的 today.json，并把上一份轮转为 yesterday.json。
+同时抓两个平台：
+  · 番茄（fanqienovel.com）4 个榜 × 全部子分类，约 700+ 本
+  · 七猫（qimao.com）男/女 × 6 个榜，每榜 20 本，约 240 本
+产出站点用的 today.json（两平台合并、每本书带 platform 字段），并把上一份轮转为 yesterday.json。
 
 用法：
     python collect.py --data . --limit 10 --sleep 1   # 站点根目录（GitHub Actions 用法）
     python collect.py --data data --limit 10          # 数据放 data 子目录
+    python collect.py --only fanqie|qimao             # 只跑其中一个平台
     python collect.py --dry-run                       # 只验证连通性，不写文件
 """
 from __future__ import annotations
@@ -32,8 +35,8 @@ from fanqie_radar_scraper import (  # noqa: E402  开源采集内核（MIT，见
 )
 
 TZ = timezone(timedelta(hours=8))
-VERSION = "1.1.0"
-SCHEMA_VERSION = "1.0.0"
+VERSION = "1.2.0"
+SCHEMA_VERSION = "1.1.0"
 
 RANK_CONFIGS = [
     {"gender": 1, "type": 2, "channel": "男频", "rank_type": "阅读榜", "prefix": "male_read", "entry_cat": "1141"},
@@ -81,7 +84,9 @@ def normalize(raw: dict, channel: str, rank_type: str, category: str, pos: int) 
     words = _int(raw.get("wordNumber") or raw.get("word_number"))
     plat_diff = raw.get("rankPosDiff")
     return {
+        "platform": "番茄",
         "id": book_id,
+        "metric": "在读",
         "title": _dec(raw.get("bookName") or raw.get("book_name")),
         "author": _dec(raw.get("author")),
         "channel": channel,
@@ -156,24 +161,39 @@ def collect_rank(cfg: dict, limit: int, sleep_sec: float) -> list[dict]:
 def main() -> None:
     ap = argparse.ArgumentParser(description=f"云端每日采集 v{VERSION}")
     ap.add_argument("--data", default="data", help="输出目录（默认 data）")
-    ap.add_argument("--limit", type=int, default=10, help="每分类上限（榜单页一页 10 本）")
-    ap.add_argument("--sleep", type=float, default=1.0, help="分类间延迟")
+    ap.add_argument("--limit", type=int, default=10, help="番茄每分类上限（榜单页一页 10 本）")
+    ap.add_argument("--sleep", type=float, default=1.0, help="请求间隔")
+    ap.add_argument("--only", choices=["fanqie", "qimao"], help="只跑指定平台")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
 
     data_dir = Path(args.data)
     date_str = datetime.now(TZ).strftime("%Y%m%d")
-    print(f"SHH 云端采集 v{VERSION}｜{len(RANK_CONFIGS)} 个榜｜每分类 {args.limit} 本")
+    print(f"SHH 云端采集 v{VERSION}｜番茄 {len(RANK_CONFIGS)} 个榜 + 七猫 12 个榜｜每分类 {args.limit} 本")
 
-    books: list[dict] = []
-    for cfg in RANK_CONFIGS:
-        books.extend(collect_rank(cfg, args.limit, args.sleep))
+    fanqie_books: list[dict] = []
+    qimao_books: list[dict] = []
+
+    if args.only != "qimao":
+        for cfg in RANK_CONFIGS:
+            fanqie_books.extend(collect_rank(cfg, args.limit, args.sleep))
+        print(f"[番茄] 合计 {len(fanqie_books)} 本")
+
+    if args.only != "fanqie":
+        try:
+            from qimao_scraper import collect_all as collect_qimao
+            qimao_books = collect_qimao(sleep_sec=max(args.sleep, 0.5))
+            print(f"[七猫] 合计 {len(qimao_books)} 本")
+        except Exception as exc:  # noqa: BLE001  七猫挂了不影响番茄
+            print(f"[七猫] 采集失败，跳过：{exc}")
+
+    books = fanqie_books + qimao_books
 
     if args.dry_run:
         print(f"[dry-run] 共 {len(books)} 本，未写文件")
         return
     if not books:
-        print("x 没抓到数据，保留现有 data 不覆盖")
+        print("x 两个平台都没抓到数据，保留现有 data 不覆盖")
         return
 
     data_dir.mkdir(parents=True, exist_ok=True)
@@ -182,22 +202,30 @@ def main() -> None:
         shutil.copy2(today_path, data_dir / "yesterday.json")
         print("已把上一份 today.json 轮转为 yesterday.json")
 
+    by_platform = {}
+    for b in books:
+        p = b.get("platform") or "番茄"
+        by_platform[p] = by_platform.get(p, 0) + 1
+
     doc = {
         "schema_version": SCHEMA_VERSION,
         "tool_version": VERSION,
         "generated_at": datetime.now(TZ).isoformat(timespec="seconds"),
         "date": date_str,
-        "source": "fanqienovel.com 公开排行榜页（仅榜单元数据，不含正文）",
+        "source": "番茄 fanqienovel.com + 七猫 qimao.com 公开排行榜页（仅榜单元数据，不含正文）",
+        "platforms": sorted(by_platform),
+        "platform_counts": by_platform,
         "channels": CHANNELS,
         "stats": {
             "books": len(books),
+            "by_platform": by_platform,
             "by_channel": {ch: sum(1 for b in books if b["channel"] == ch) for ch in ("女频", "男频")},
-            "by_rank_type": {rt: sum(1 for b in books if b["rank_type"] == rt) for rt in ("阅读榜", "新书榜")},
         },
         "books": books,
     }
-    today_path.write_text(json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"ok 已写入 {today_path}（{len(books)} 本）")
+    # 紧凑 JSON：体积比 indent=2 小约 15%，页面解析更快
+    today_path.write_text(json.dumps(doc, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    print(f"ok 已写入 {today_path}（番茄 {by_platform.get('番茄', 0)} 本 / 七猫 {by_platform.get('七猫', 0)} 本，共 {len(books)} 本）")
 
 
 if __name__ == "__main__":
