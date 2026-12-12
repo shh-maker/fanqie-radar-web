@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>SHH扫榜工作台（番茄 · 七猫） v1.2.0</title>
+<title>SHH扫榜工作台（番茄 · 七猫） v1.2.1</title>
 <style>
   :root{
     --coral:#e0553f; --coral-dark:#b93d2a; --amber:#fff6e9; --amber-2:#ffe9d2;
@@ -338,7 +338,7 @@
 </main>
 
 <footer>
-  <span>SHH扫榜工作台 <b id="footVer">v1.2.0</b></span>
+  <span>SHH扫榜工作台 <b id="footVer">v1.2.1</b></span>
   <span>数据更新时间：<b id="footTime">—</b></span>
   <span class="sp">仅采集番茄公开榜单元数据，不抓正文｜评分/收藏/上架时间为榜单页不提供的字段，显示为「—」</span>
 </footer>
@@ -367,10 +367,10 @@
 
 <script>
 /* =========================================================
-   SHH扫榜工作台 v1.2.0
+   SHH扫榜工作台 v1.2.1
    单文件、零依赖；数据口径见 采集脚本/README.md
    ========================================================= */
-const VERSION = "v1.2.0";
+const VERSION = "v1.2.1";
 
 /* =========================================================
    站点配置（上线前只改这里）
@@ -744,7 +744,7 @@ function renderMeta() {
   $("footTime").textContent = stamp(t.generated_at) + (t.date ? `（榜单日 ${dateText}）` : "");
   $("noticeText").innerHTML = state.meta.kind === "demo"
     ? `当前显示的是<b>内置演示数据</b>（20 本虚构示例，含两天快照，可演示黑马口径）。要看真实榜单，点右上角「导入快照 JSON」选择 <b>数据快照\\today.json</b> 与 <b>yesterday.json</b>。`
-    : `已载入${kindText}：${state.rows.length} 本${t.compare_with ? "，对比基准 " + String(t.compare_with).replace(/(\d{4})(\d{2})(\d{2})/, "$1-$2-$3") : "，暂无昨日基准（在读日增显示「未知」）"}。`;
+    : `已载入${kindText}：${state.rows.length} 本${t.compare_with ? "，对比基准 " + String(t.compare_with).replace(/(\d{4})(\d{2})(\d{2})/, "$1-$2-$3") : "，暂无昨日基准（在读日增显示「未知」）"}${state.meta && state.meta.sameDayDropped ? "<b>（今日基准与今日快照同日期，已自动忽略，明日恢复日增）</b>" : ""}。`;
 }
 
 function renderAll() {
@@ -758,6 +758,13 @@ function renderAll() {
 
 /* ---------- 载入 ---------- */
 function loadData(todayDoc, prevDoc, meta) {
+  // 同一天跑两次采集时，「昨日基准」其实是同一天的快照，日增会失真（等于全量热度），直接弃用
+  const sameDay = prevDoc && todayDoc && prevDoc.date && todayDoc.date &&
+    String(prevDoc.date) === String(todayDoc.date);
+  if (sameDay) {
+    prevDoc = null;
+    meta = Object.assign({}, meta, { sameDayDropped: true });
+  }
   state.todayDoc = todayDoc;
   state.prevDoc = prevDoc || null;
   state.meta = meta;
